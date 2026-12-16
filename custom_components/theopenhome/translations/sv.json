@@ -32,7 +32,7 @@
       },
       "reconfigure_device": {
         "title": "Konfigurera om {name}",
-        "description": "Enhetens namn och rum. Vad modulerna gör ställer du in under Konfigurera.",
+        "description": "Enhetens namn och rum. Övriga inställningar finns under Konfigurera.",
         "data": {
           "name": "Namn",
           "area": "Rum"
@@ -141,11 +141,23 @@
           "t2_high": "Brytare 2: hastighet för L1",
           "t2_normal": "Brytare 2: hastighet för L2"
         }
+      },
+      "satellite1": {
+        "title": "{name}",
+        "description": "Inställningar på Satellite1. Du kan välja bland de wakeword som finns i dess firmware.",
+        "data": {
+          "wake_word": "Wakeword",
+          "wake_word_2": "Andra wakeword",
+          "sensitivity": "Wakeword-känslighet",
+          "pipeline": "Assistent",
+          "wake_sound": "Ljud när wakeword hörs"
+        }
       }
     },
     "abort": {
       "no_wallswitch": "THEwallSwitch är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
-      "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress."
+      "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress.",
+      "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome."
     }
   },
   "selector": {

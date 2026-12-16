@@ -23,6 +23,12 @@
       "properties": {
         "project_name": "theopenhome.*"
       }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "futureproofhomes.satellite1"
+      }
     }
   ]
 }

@@ -13,6 +13,7 @@ CONF_MODULES = "modules"
 CONF_KIND = "kind"
 KIND_HOUSE = "house"
 KIND_WALLSWITCH = "wallswitch"
+KIND_SATELLITE1 = "satellite1"
 HOUSE_UNIQUE_ID = "house"
 
 CONF_MAC = "mac"

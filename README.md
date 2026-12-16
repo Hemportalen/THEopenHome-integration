@@ -20,7 +20,7 @@ Works on every installation type (OS, Container, Core, Supervised).
 1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/Hemportalen/THEopenHome-integration` with type **Integration**.
    Or use the button: [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Hemportalen&repository=THEopenHome-integration&category=integration)
 2. Download **THEopenHome** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, and Satellite1 next) gets a row of its own below it.
+3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, Satellite1) gets a row of its own below it.
 4. Follow the repairs: fill in `secrets.yaml` if asked, and restart.
 
 Updates show up in HACS. After an update, restart once to get the new integration, and once more when the repair asks you to, to load the updated packages.
@@ -83,6 +83,16 @@ On/Off and Lighting can also switch on every flip, wherever the toggle points.
 - Each module becomes its own device in the room you choose. Entities that do not fit the module are hidden.
 - **Settings → Repairs** tells you about a module that is not set up yet, a module that has gone missing and a toggle with a wiring fault.
 - Locks and the alarm are deliberately not categories: a switch on the wall should not unlock the door.
+
+## Satellite1
+
+The [Satellite1](https://futureproofhomes.net) from FutureProofHomes is the voice assistant's ears in each room. ESPHome talks to it; THEopenHome gives it a row and its settings:
+
+1. Connect the Satellite1 to the network. **Settings → Devices & services** shows one card, **Satellite1 found**, for every Satellite1 found.
+2. Open the card, choose the ones to add, then the room and name of each.
+3. **Configure** on its row: wake word, wake word sensitivity, assistant and the sound when the wake word is heard. They are read from and set on the device. **Reconfigure** changes the name and room.
+
+Firmware updates show up under **Settings → Updates**, from the Satellite1's own firmware.
 
 ## Things to know
 

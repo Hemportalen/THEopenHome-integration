@@ -232,3 +232,78 @@ async def test_reconfigure_house_changes_modules(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_MODULES: ["climate"]})
     assert result["reason"] == "reconfigure_successful"
     assert house.options[CONF_MODULES] == ["climate"]
+
+
+async def test_satellite1_is_found(hass: HomeAssistant) -> None:
+    await _house(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_ZEROCONF},
+        data=_zeroconf("aabbccddee11", "192.168.1.41", "FutureProofHomes.Satellite1"),
+    )
+    assert result["step_id"] == "found"
+    assert result["description_placeholders"]["type"] == "Satellite1"
+    # A THEwallSwitch found at the same time gets a card of its own.
+    other = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_zeroconf("aabbccddee01", "192.168.1.21")
+    )
+    assert other["step_id"] == "found"
+    assert other["description_placeholders"]["type"] == "THEwallSwitch"
+
+
+async def test_satellite1_settings(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    await _house(hass)
+    esphome = MockConfigEntry(domain="esphome")
+    esphome.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=esphome.entry_id,
+        identifiers={("esphome", "sat")},
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:11")},
+        manufacturer="FutureProofHomes",
+        model="Satellite1",
+        name="satellite1-a1b2c3",
+    )
+    ent_reg = er.async_get(hass)
+
+    def add(domain, key, state, translation_key=None, name=None, options=None):
+        entry = ent_reg.async_get_or_create(
+            domain, "esphome", key, device_id=device.id, config_entry=esphome,
+            translation_key=translation_key, original_name=name,
+        )
+        hass.states.async_set(entry.entity_id, state, {"options": options} if options else {})
+        return entry.entity_id
+
+    wake = add("select", "ww", "Okay Nabu", translation_key="wake_word", options=["Okay Nabu", "Hey Jarvis"])
+    pipe = add("select", "pipe", "preferred", translation_key="pipeline", options=["preferred", "Huset"])
+    add("select", "sens", "Slightly sensitive", name="Wake word sensitivity", options=["Slightly sensitive", "Very sensitive"])
+    sound = add("switch", "snd", "on", name="Wake sound")
+
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="aa:bb:cc:dd:ee:11", title="Kök", data={"kind": "satellite1", "mac": "aa:bb:cc:dd:ee:11"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+
+    selects = async_mock_service(hass, "select", "select_option")
+    switch_off = async_mock_service(hass, "switch", "turn_off")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "satellite1"
+    assert set(result["data_schema"].schema) == {"wake_word", "sensitivity", "pipeline", "wake_sound"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"wake_word": "Hey Jarvis", "sensitivity": "Slightly sensitive", "pipeline": "Huset", "wake_sound": False},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    # Only what changed is set.
+    assert {(c.data["entity_id"], c.data["option"]) for c in selects} == {(wake, "Hey Jarvis"), (pipe, "Huset")}
+    assert [c.data["entity_id"] for c in switch_off] == [sound]
+
+
+async def test_satellite1_offline(hass: HomeAssistant) -> None:
+    await _house(hass)
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="aa:bb:cc:dd:ee:11", title="Kök", data={"kind": "satellite1", "mac": "aa:bb:cc:dd:ee:11"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["reason"] == "satellite1_offline"

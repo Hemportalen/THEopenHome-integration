@@ -46,10 +46,12 @@ from .const import (
     DOMAIN,
     HOUSE_UNIQUE_ID,
     KIND_HOUSE,
+    KIND_SATELLITE1,
     KIND_WALLSWITCH,
     OPTIONAL_MODULES,
     TITLE,
 )
+from . import satellite1
 from .devices import (
     DEVICE_TYPES,
     ESPHOME_PORT,
@@ -382,7 +384,8 @@ def _entry_args(info: dict[str, Any]) -> dict[str, Any]:
     if info.get(CONF_HOST):
         data[CONF_HOST] = info[CONF_HOST]
     title = info.get(CONF_NAME) or DEVICE_TYPES[info[CONF_KIND]].label
-    return {"title": title, "data": data, "options": {CONF_SLOTS: info.get(CONF_SLOTS, {})}}
+    options = {CONF_SLOTS: info.get(CONF_SLOTS, {})} if info[CONF_KIND] == KIND_WALLSWITCH else {}
+    return {"title": title, "data": data, "options": options}
 
 
 @callback
@@ -421,7 +424,7 @@ def _percent(minimum: int = 0) -> NumberSelector:
 
 
 class TheOpenHomeOptionsFlow(OptionsFlow):
-    """The house: its modules. A THEwallSwitch: what each of its modules does."""
+    """The house: its modules. A THEwallSwitch: what each of its modules does. A Satellite1: its voice settings."""
 
     def __init__(self) -> None:
         self._ws: dict[str, dict[str, dict[str, Any]]] | None = None
@@ -430,9 +433,41 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         self._draft: dict[str, Any] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if entry_kind(self.config_entry) == KIND_WALLSWITCH:
+        kind = entry_kind(self.config_entry)
+        if kind == KIND_WALLSWITCH:
             return await self.async_step_wallswitch()
+        if kind == KIND_SATELLITE1:
+            return await self.async_step_satellite1()
         return await self.async_step_modules()
+
+    # ------------------------------------------------------------ Satellite1
+
+    async def async_step_satellite1(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Wake word, sensitivity, assistant and wake sound, read from and set on the device."""
+        entities = satellite1.find_entities(self.hass, self.config_entry.data[CONF_MAC])
+        values = satellite1.current_values(self.hass, entities)
+        if not values:
+            return self.async_abort(reason="satellite1_offline")
+        if user_input is not None:
+            await satellite1.async_apply(self.hass, entities, user_input)
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        fields: dict[Any, Any] = {}
+        for setting in (
+            satellite1.SETTING_WAKE_WORD,
+            satellite1.SETTING_WAKE_WORD_2,
+            satellite1.SETTING_SENSITIVITY,
+            satellite1.SETTING_PIPELINE,
+        ):
+            if setting in values:
+                current, options = values[setting]
+                fields[vol.Required(setting, default=current)] = SelectSelector(
+                    SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+                )
+        if satellite1.SETTING_WAKE_SOUND in values:
+            fields[vol.Required(satellite1.SETTING_WAKE_SOUND, default=values[satellite1.SETTING_WAKE_SOUND][0])] = BooleanSelector()
+        return self.async_show_form(
+            step_id="satellite1", data_schema=vol.Schema(fields), description_placeholders={"name": self.config_entry.title}
+        )
 
     async def async_step_modules(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the module list."""

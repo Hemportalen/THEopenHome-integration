@@ -63,9 +63,9 @@ def selected_modules(entry: ConfigEntry) -> list[str]:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the house or one device."""
     await _async_start_manager(hass, entry)
-    if entry_kind(entry) == KIND_WALLSWITCH:
-        return await _async_setup_wallswitch(hass, entry)
-    return await _async_setup_house(hass, entry)
+    if entry_kind(entry) == KIND_HOUSE:
+        return await _async_setup_house(hass, entry)
+    return await _async_setup_device(hass, entry)
 
 
 async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -96,14 +96,15 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def _async_setup_wallswitch(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """One THEwallSwitch controller: its row, name, room and module settings."""
+async def _async_setup_device(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """One device (a THEwallSwitch or a Satellite1): its row, name and room."""
     async_link_device(hass, entry)
     if entry.data.get(CONF_APPLY):
         _apply_once(hass, entry)
     hass.data[DOMAIN][entry.entry_id] = {}
-    entry.async_on_unload(entry.add_update_listener(_async_device_updated))
-    _manager(hass).refresh()
+    if entry_kind(entry) == KIND_WALLSWITCH:
+        entry.async_on_unload(entry.add_update_listener(_async_device_updated))
+        _manager(hass).refresh()
     return True
 
 

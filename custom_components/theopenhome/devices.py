@@ -1,6 +1,6 @@
 """THEopenHome devices: one config entry per device, found on the network in groups.
 
-Every THEopenHome device (THEwallSwitch now, Satellite1 next) is its own
+Every THEopenHome device (THEwallSwitch, Satellite1) is its own
 config entry next to the house entry, so it gets its own row under
 Settings > Devices & services > THEopenHome, with Reconfigure, just like the
 wall panels and the TVs.
@@ -51,6 +51,13 @@ DEVICE_TYPES: dict[str, DeviceType] = {
         projects=("theopenhome.thewallswitch", "theopenhome.wall switch"),
         manufacturer="THEopenHome",
         models=("THEwallSwitch", "Wall Switch"),
+    ),
+    "satellite1": DeviceType(
+        kind="satellite1",
+        label="Satellite1",
+        projects=("futureproofhomes.satellite1",),
+        manufacturer="FutureProofHomes",
+        models=("Satellite1",),
     ),
 }
 
