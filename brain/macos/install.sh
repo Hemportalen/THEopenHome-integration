@@ -25,10 +25,11 @@ if [ ! -s "$TOKEN_FILE" ]; then
 fi
 TOKEN="$(cat "$TOKEN_FILE")"
 
-sed -e "s|@PYTHON@|$VENV/bin/python|" \
+sed -e "s|@PYTHON@|$VENV/bin/python|g" \
     -e "s|@TOKEN@|$TOKEN|" \
     -e "s|@MODEL@|$MODEL|" \
     -e "s|@LOGS@|$HOME/Library/Logs|" \
+    -e "s|@HERE@|$HERE|g" \
     "$HERE/macos/se.theopenhome.brain.plist" > "$PLIST"
 chmod 600 "$PLIST"
 

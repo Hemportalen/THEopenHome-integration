@@ -26,7 +26,7 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.check_config import async_check_ha_config_file
 import voluptuous as vol
 
-from . import voice_id
+from . import get_to_know, voice_id
 from .brain_link import BrainError, BrainLink
 from .const import (
     ALL_MODULES,
@@ -108,6 +108,10 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await brain.async_start()
         entry.async_on_unload(brain.async_stop)
     _register_services(hass)
+    get_to_know.register(hass)
+    wake_word = get_to_know.optimizer(hass)
+    entry.async_on_unload(wake_word.stop)
+    hass.async_create_task(wake_word.resume())
     entry.async_on_unload(Timers(hass).start())
     await hass.config_entries.async_forward_entry_setups(entry, HOUSE_PLATFORMS)
     await voice_id.async_sync_pipelines(hass, entry)

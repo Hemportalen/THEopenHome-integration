@@ -121,7 +121,10 @@ class TheOpenHomeSpeechToText(stt.SpeechToTextEntity):
         enrolling = self.hass.data.get("theopenhome", {}).get("enrolling")
         try:
             if enrolling is not None:
-                answer = await brain.request_bytes("POST", f"/voice/enroll?person={enrolling['person']}", pcm)
+                query = f"person={enrolling['person']}"
+                if enrolling.get("session"):
+                    query += f"&session={enrolling['session']}"
+                answer = await brain.request_bytes("POST", f"/voice/enroll?{query}", pcm)
                 if answer.get("ok"):
                     enrolling["done"] = enrolling.get("done", 0) + 1
                 return
@@ -137,6 +140,8 @@ class TheOpenHomeSpeechToText(stt.SpeechToTextEntity):
     async def _wake_word(self, brain, recording: wakeword.Recording, pcm: bytes) -> None:
         """A recording of "Hej huset", or of a word that is not it, for the training on the Mac."""
         query = f"word={wakeword.WORD}&kind={recording.kind}&person={recording.person}"
+        if recording.session:
+            query += f"&session={recording.session}"
         try:
             answer = await brain.request_bytes("POST", f"/wakeword/sample?{query}", pcm)
         except BrainError as err:

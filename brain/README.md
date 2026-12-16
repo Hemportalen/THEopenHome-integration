@@ -47,6 +47,20 @@ Logs: `~/Library/Logs/theopenhome-brain.log`. The history is kept for four weeks
 
 These are the only recordings the brain keeps. `DELETE /wakeword/samples` (or *Delete all recordings* in Home Assistant) removes them.
 
+Recordings from **Lär känna** on a panel belong to a session. They wait in `hej_huset/pending/<session>/` and are moved in only when the person has done every step (`POST /session/<id>/commit`). A session that is stopped halfway is deleted (`DELETE /session/<id>`), and nothing of it is learned.
+
+## Optimising the wake word
+
+**Optimera väckningsordet** on a panel asks the brain to build a new version of "Hej huset" from everyone's recordings (`POST /wakeword/optimize`). The brain runs the command in `THEOPENHOME_WAKEWORD_TRAIN` and reads its progress. [scripts/train_wake_word.py](scripts/train_wake_word.py) does it with the Tater WakeWord Trainer on this Mac:
+
+1. If `WAKEWORD_CONVERT` is set, each person's recordings are first turned into many voices (`Satellite1/tools/hej-huset/voices.py convert`).
+2. The trainer gets the recordings and trains a microWakeWord model in Swedish.
+3. The new version is compared with the one in use. It is taken into use only if it hears the wake word at least as well and wakes up by mistake no more often. Every version is kept in `hej_huset/models/v1, v2 ...`.
+
+The time left on the panel comes from how long the last training on this Mac took, so it gets more exact each time. Home Assistant fetches the model (`GET /wakeword/model`) and installs it on the Satellite1s, at 03:00 or at once.
+
+The install script sets `THEOPENHOME_WAKEWORD_TRAIN` to this script. The trainer app must be installed and open on the Mac.
+
 ## Development
 
 ```bash

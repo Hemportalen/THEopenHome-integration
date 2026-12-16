@@ -11,3 +11,42 @@ suggestion_answer:
           options:
             - accept
             - dismiss
+get_to_know:
+  fields:
+    step:
+      required: true
+      selector:
+        select:
+          options:
+            - start
+            - sentence
+            - wake_word
+            - finish
+            - cancel
+    name:
+      selector:
+        text:
+    area:
+      selector:
+        area:
+    satellite:
+      selector:
+        entity:
+          domain: assist_satellite
+    session:
+      selector:
+        text:
+    seconds:
+      selector:
+        number:
+          min: 2
+          max: 60
+optimize_wake_word:
+  fields:
+    when:
+      default: night
+      selector:
+        select:
+          options:
+            - night
+            - now

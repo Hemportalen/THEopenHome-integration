@@ -16,6 +16,8 @@
     <string>@TOKEN@</string>
     <key>THEOPENHOME_MODEL</key>
     <string>@MODEL@</string>
+    <key>THEOPENHOME_WAKEWORD_TRAIN</key>
+    <string>@PYTHON@ @HERE@/scripts/train_wake_word.py</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

@@ -8,6 +8,7 @@ writes them to the launchd file):
     OLLAMA_URL           default http://localhost:11434
     THEOPENHOME_MODEL    the Ollama model for suggestions (default qwen3:14b)
     THEOPENHOME_PORT     default 8765
+    THEOPENHOME_WAKEWORD_TRAIN   the command that trains a new wake word (scripts/train_wake_word.py)
 """
 
 from __future__ import annotations

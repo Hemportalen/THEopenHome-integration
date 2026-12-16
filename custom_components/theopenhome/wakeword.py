@@ -55,6 +55,7 @@ class Recording:
 
     person: str
     kind: str = POSITIVE
+    session: str | None = None  # "Lär känna" on a panel: kept only when the session is finished
     done: dict[str, int] = field(default_factory=lambda: {POSITIVE: 0, NEGATIVE: 0})
 
 

@@ -284,3 +284,144 @@ def test_wake_word_recordings_in_the_same_millisecond(tmp_path) -> None:
     first = samples.add("hej_huset", "positive", "person.lisa", speech(1, 1.0), now=1000.0)
     second = samples.add("hej_huset", "positive", "person.lisa", speech(1, 1.0), now=1000.0)
     assert first != second and first.exists() and second.exists()
+
+
+# ------------------------------------------------------------------ getting to know a person (sessions)
+
+
+async def test_a_session_is_kept_only_when_it_is_done(aiohttp_client, tmp_path) -> None:
+    store = Store(tmp_path / "brain.db")
+    brain = Brain(store, FakeAI({"suggest": False}))
+    client = await aiohttp_client(make_app(brain, "hemligt", Voices(store, fake_embed)))
+    auth = {"Authorization": "Bearer hemligt"}
+    base = tmp_path / "wakeword" / "hej_huset"
+
+    async def record(session: str) -> None:
+        for _ in range(2):
+            await client.post(f"/voice/enroll?person=person.lisa&session={session}", data=speech(1), headers=auth)
+        await client.post(f"/wakeword/sample?kind=positive&person=person.lisa&session={session}", data=speech(1, 1.0), headers=auth)
+        await client.post(f"/wakeword/sample?kind=negative&person=person.lisa&session={session}", data=speech(1, 1.0), headers=auth)
+
+    # Stopped halfway: nothing is learned and nothing is kept.
+    await record("s1")
+    assert (await (await client.get("/voice/profiles", headers=auth)).json()) == {"profiles": []}
+    assert (await client.delete("/session/s1", headers=auth)).status == 200
+    assert not (base / "pending" / "s1").exists()
+    summary = await (await client.get("/wakeword/samples", headers=auth)).json()
+    assert summary["positive"]["total"] == 0
+
+    # Done: the voice is learned and the recordings join the others.
+    await record("s2")
+    done = await (await client.post("/session/s2/commit", headers=auth)).json()
+    assert done == {"ok": True, "phrases": 2, "recordings": 2}
+    profiles = await (await client.get("/voice/profiles", headers=auth)).json()
+    assert [p["person"] for p in profiles["profiles"]] == ["person.lisa"]
+    summary = await (await client.get("/wakeword/samples", headers=auth)).json()
+    assert summary["positive"]["total"] == 1 and summary["negative"]["total"] == 1
+    assert not (base / "pending" / "s2").exists()
+
+
+# ------------------------------------------------------------------ optimising the wake word
+
+
+TRAINER = """
+import json, os, pathlib, sys, time
+out = pathlib.Path(os.environ["WAKEWORD_OUTPUT"])
+print("progress 0.5 60", flush=True)
+time.sleep(0.2)
+word = os.environ["WAKEWORD"]
+(out / f"{word}.json").write_text("{}")
+(out / f"{word}.tflite").write_bytes(b"model")
+print("result " + json.dumps({"recall": float(sys.argv[1]), "false_accepts_per_hour": float(sys.argv[2])}), flush=True)
+"""
+
+
+async def _optimise(client, auth, when="night"):
+    import asyncio
+
+    started = await (await client.post("/wakeword/optimize", json={"when": when}, headers=auth)).json()
+    assert started["state"] == "running" and started["when"] == when
+    for _ in range(100):
+        status = await (await client.get("/wakeword/optimize", headers=auth)).json()
+        if status["state"] != "running":
+            return status
+        await asyncio.sleep(0.05)
+    raise AssertionError("the training did not finish")
+
+
+async def test_optimising_the_wake_word(aiohttp_client, tmp_path) -> None:
+    import sys
+
+    from theopenhome_brain.optimize import Optimizer
+
+    script = tmp_path / "trainer.py"
+    script.write_text(TRAINER)
+    brain = Brain(Store(tmp_path / "brain.db"), FakeAI({"suggest": False}))
+    optimizer = Optimizer(tmp_path / "wakeword", f"{sys.executable} {script} 0.95 0.5")
+    client = await aiohttp_client(make_app(brain, "hemligt", optimizer=optimizer))
+    auth = {"Authorization": "Bearer hemligt"}
+    assert (await client.get("/wakeword/model?file=json", headers=auth)).status == 404
+
+    status = await _optimise(client, auth)
+    assert status["state"] == "done" and status["improved"] and status["version"] == 1
+    model = await client.get("/wakeword/model?file=tflite", headers=auth)
+    assert await model.read() == b"model"
+
+    # A worse version is not taken into use; the old one stays.
+    optimizer.command = f"{sys.executable} {script} 0.90 0.5"
+    status = await _optimise(client, auth, "now")
+    assert status["state"] == "done" and not status["improved"] and status["version"] == 1
+
+    # A better one is, and the old one is kept for going back.
+    optimizer.command = f"{sys.executable} {script} 0.97 0.2"
+    status = await _optimise(client, auth)
+    assert status["version"] == 2
+    assert (tmp_path / "wakeword" / "hej_huset" / "models" / "v1" / "hej_huset.tflite").exists()
+
+
+async def test_optimising_needs_a_trainer(aiohttp_client, tmp_path) -> None:
+    from theopenhome_brain.optimize import Optimizer
+
+    brain = Brain(Store(tmp_path / "brain.db"), FakeAI({"suggest": False}))
+    client = await aiohttp_client(make_app(brain, "hemligt", optimizer=Optimizer(tmp_path, "")))
+    auth = {"Authorization": "Bearer hemligt"}
+    assert (await client.post("/wakeword/optimize", json={}, headers=auth)).status == 503
+    assert (await client.post("/wakeword/optimize", json={"when": "later"}, headers=auth)).status == 400
+
+
+def test_remaining_time_from_progress(tmp_path) -> None:
+    import time
+
+    from theopenhome_brain.optimize import Optimizer, better
+
+    optimizer = Optimizer(tmp_path, "x")
+    optimizer.state = {"state": "running", "started": time.time() - 100, "progress": 0.25, "eta": None}
+    assert 290 <= optimizer._remaining() <= 300
+    optimizer.state.update(eta=693, eta_at=time.time())
+    assert 692 <= optimizer._remaining() <= 693
+    assert better({"recall": 0.9, "false_accepts_per_hour": 1}, None)
+    assert not better({"recall": 0.9}, {"recall": 0.8, "false_accepts_per_hour": 1})
+    assert better({}, {"version": 1})
+
+
+def test_the_training_script_reads_the_trainer(tmp_path) -> None:
+    import importlib.util
+    import json
+    import time
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("train", Path(__file__).parents[1] / "scripts" / "train_wake_word.py")
+    train = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(train)
+    status = {"training": {"summary": {"micro": "Recall 96.5% false accepts per hour 0.42"}, "log_lines": []}}
+    assert train.metrics(status) == {"recall": 0.965, "false_accepts_per_hour": 0.42}
+    assert train.metrics({"training": {}}) == {}
+    # The time left comes from how long it took last time.
+    (tmp_path / "durations.json").write_text(json.dumps({"convert": 600, "train": 1200}))
+    clock = train.Clock(tmp_path / "durations.json", ["convert", "train"])
+    clock.started = {"convert": time.time() - 300}
+    lines = []
+    train.say = lines.append
+    clock.report("convert")
+    fraction, left = lines[-1].split()[1:]
+    assert abs(float(fraction) - 300 / 1800) < 0.01 and 1495 <= int(left) <= 1500

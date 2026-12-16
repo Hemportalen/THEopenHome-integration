@@ -37,6 +37,7 @@ def brain(aioclient_mock: AiohttpClientMocker, suggestion: dict | None = SUGGEST
     aioclient_mock.get(f"{URL}/voice/profiles", json={"profiles": [{"person": "person.lisa", "samples": 15, "updated": 0}]})
     aioclient_mock.delete(f"{URL}/voice/profiles", json={"ok": True})
     aioclient_mock.post(f"{URL}/voice/correct", json={"ok": True})
+    aioclient_mock.get(f"{URL}/wakeword/optimize?word=hej_huset", json={"state": "idle", "version": None})
 
 
 async def _setup(hass: HomeAssistant, options: dict | None = None) -> MockConfigEntry:

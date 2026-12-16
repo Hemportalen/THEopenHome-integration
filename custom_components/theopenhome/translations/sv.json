@@ -437,6 +437,9 @@
     "sensor": {
       "suggestion": {
         "name": "Assistentens förslag"
+      },
+      "wake_word": {
+        "name": "Väckningsord"
       }
     },
     "button": {
@@ -465,6 +468,46 @@
         "answer": {
           "name": "Svar",
           "description": "accept genomför förslaget, dismiss betyder inte nu."
+        }
+      }
+    },
+    "get_to_know": {
+      "name": "Lär känna en person",
+      "description": "Används av väggpanelerna: personen läser meningar och säger väckningsordet till en Satellite1. Inget sparas förrän steget finish.",
+      "fields": {
+        "step": {
+          "name": "Steg",
+          "description": "start, sentence, wake_word, finish eller cancel."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Personens namn (steget start)."
+        },
+        "area": {
+          "name": "Rum",
+          "description": "Panelens rum: Satellite1 där lyssnar (steget start)."
+        },
+        "satellite": {
+          "name": "Satellit",
+          "description": "En röstsatellit att lyssna med, i stället för den i rummet."
+        },
+        "session": {
+          "name": "Session",
+          "description": "Det som steget start svarade."
+        },
+        "seconds": {
+          "name": "Sekunder",
+          "description": "Hur länge den lyssnar efter väckningsordet (steget wake_word)."
+        }
+      }
+    },
+    "optimize_wake_word": {
+      "name": "Optimera väckningsordet",
+      "description": "Bygg en ny version av ”Hej huset” av allas inspelningar på Mac Studio och installera den på alla Satellite1.",
+      "fields": {
+        "when": {
+          "name": "När",
+          "description": "night installerar kl. 03.00, now installerar så fort den är klar."
         }
       }
     }
