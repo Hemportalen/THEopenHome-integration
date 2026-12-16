@@ -1,7 +1,8 @@
 """What the brain remembers: the house's entities, their changes and the answers to suggestions.
 
 Everything is kept in one SQLite file on the Mac. Only states are stored, no
-audio or attributes, and changes older than the habit window (plus a margin)
+audio or attributes (recordings of the wake word, for training it, are the one
+exception: see wakeword.py), and changes older than the habit window (plus a margin)
 are deleted every night.
 """
 
@@ -69,6 +70,7 @@ class Store:
     """The SQLite file."""
 
     def __init__(self, path: str | Path) -> None:
+        self.folder = Path(path).parent  # the brain's folder: other files go next to the database
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.executescript(SCHEMA)
 

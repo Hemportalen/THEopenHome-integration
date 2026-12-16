@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import voice_id
+from . import voice_id, wakeword
 from .brain_link import BrainError
 from .const import CONF_STT
 from .sensor import house_device, link
@@ -115,6 +115,9 @@ class TheOpenHomeSpeechToText(stt.SpeechToTextEntity):
         return result
 
     async def _who(self, brain, pcm: bytes) -> None:
+        if (recording := wakeword.active(self.hass)) is not None:
+            await self._wake_word(brain, recording, pcm)
+            return
         enrolling = self.hass.data.get("theopenhome", {}).get("enrolling")
         try:
             if enrolling is not None:
@@ -130,3 +133,14 @@ class TheOpenHomeSpeechToText(stt.SpeechToTextEntity):
             self.hass,
             voice_id.Speaker(answer.get("person"), float(answer.get("score") or 0), str(answer.get("utterance") or ""), time.time()),
         )
+
+    async def _wake_word(self, brain, recording: wakeword.Recording, pcm: bytes) -> None:
+        """A recording of "Hej huset", or of a word that is not it, for the training on the Mac."""
+        query = f"word={wakeword.WORD}&kind={recording.kind}&person={recording.person}"
+        try:
+            answer = await brain.request_bytes("POST", f"/wakeword/sample?{query}", pcm)
+        except BrainError as err:
+            _LOGGER.debug("Wake word recording: %s", err)
+            return
+        if answer.get("ok"):
+            recording.done[recording.kind] += 1

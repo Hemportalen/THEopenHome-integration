@@ -203,6 +203,7 @@
           "reply": "Svar (var assistenten pratar)",
           "satellite1": "Röst (wakeword, känslighet, assistent)",
           "people": "Personer (vem som pratar, och deras roll)",
+          "wake_word": "Väckningsord (spela in Hej huset)",
           "new_owner": "Ny ägare (glöm alla röster)"
         }
       },
@@ -241,6 +242,15 @@
         "data": {
           "confirm": "Ja, glöm alla röster"
         }
+      },
+      "wake_word": {
+        "title": "Spela in Hej huset",
+        "description": "Ställ dig vid en Satellite1. Den ber dig säga Hej huset ungefär 20 gånger (vanligt, tyst, snabbt och från ett par steg bort) och sedan några ord som inte är det. Det tar ungefär tre minuter. Gör det en gång för varje person i hushållet.\n\nInspelat hittills: {recorded}\n\nInspelningarna stannar på Mac Studio, i {folder}. Importera den mappen i väckningsordstränaren (Samples) och lägg till de här under Phrases to reject: {reject}.",
+        "data": {
+          "person": "Vem som pratar",
+          "satellite": "Satellite1",
+          "delete": "Radera alla inspelningar i stället (när träningen är klar)"
+        }
       }
     },
     "abort": {
@@ -248,12 +258,21 @@
       "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress.",
       "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
       "nothing_changed": "Inget ändrades.",
-      "brain_offline": "Hjärnan på Mac Studio svarar inte, så inget glömdes."
+      "brain_offline": "Hjärnan på Mac Studio svarar inte, så inget glömdes.",
+      "wake_word_needs_brain": "Inspelning av Hej huset kräver hjärnan på Mac Studio och Känn igen vem som pratar. Slå på dem under Assistent.",
+      "brain_unreachable": "Hjärnan på Mac Studio svarar inte.",
+      "wake_word_deleted": "Inspelningarna av Hej huset är raderade från Mac Studio.",
+      "wake_word_too_few": "Bara {positive} inspelningar av Hej huset från {name} kom fram till Mac Studio. Kontrollera att Satellite1 använder röstassistenten med THEopenHome som tal till text och försök igen.",
+      "wake_word_recorded": "Tack {name}. {positive} inspelningar av Hej huset och {negative} av andra ord är sparade på Mac Studio."
     },
     "error": {
       "speaker_missing": "Välj en högtalare.",
       "cannot_connect": "Kunde inte nå hjärnan på den adressen. Är den igång på Macen?",
-      "invalid_token": "Hjärnan godtog inte token."
+      "invalid_token": "Hjärnan godtog inte token.",
+      "wake_word_choose": "Välj både en person och en Satellite1."
+    },
+    "progress": {
+      "wake_word": "Svara Satellite1. Den ber om Hej huset och sedan om några ord som inte är det."
     }
   },
   "selector": {

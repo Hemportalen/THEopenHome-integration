@@ -27,6 +27,7 @@ OWNED_DIRS: tuple[Path, ...] = (
     Path("themes/theopenhome"),
     Path("blueprints/automation/theopenhome"),
     Path("blueprints/script/theopenhome"),
+    Path("esphome/theopenhome"),  # Satellite1 firmware packages and the "Hej huset" model, for ESPHome
 )
 
 # Folders that may hold THEopenHome files next to the user's own.

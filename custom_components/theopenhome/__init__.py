@@ -53,6 +53,7 @@ from .const import (
     SERVICE_ANSWER,
 )
 from .installer import SyncResult, restore_backup, sync
+from .timers import Timers
 from .devices import async_apply_name_and_area, async_link_device, device_for_mac, entry_kind
 from .wallswitch import CONF_WALLSWITCH, WallSwitchManager, legacy_settings
 
@@ -107,6 +108,7 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await brain.async_start()
         entry.async_on_unload(brain.async_stop)
     _register_services(hass)
+    entry.async_on_unload(Timers(hass).start())
     await hass.config_entries.async_forward_entry_setups(entry, HOUSE_PLATFORMS)
     await voice_id.async_sync_pipelines(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

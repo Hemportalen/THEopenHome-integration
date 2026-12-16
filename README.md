@@ -120,7 +120,9 @@ The Satellite1 listens; the room's ceiling speakers answer. **Configure → Answ
 
 THEopenHome's assistant reads the answer with the voice of the Satellite1's assistant (Piper) and plays it as an announcement: music is lowered and comes back afterwards. The Satellite1 gets an empty answer, so it stays quiet. When the AI asks something back (homework help does), the Satellite1 waits until the speakers are done before it listens again. A command that only changes things in the same room ("turn on the light") gets no spoken answer; you see it happen. If no speaker is found, the Satellite1 answers itself.
 
-This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off. Timers still ring on the Satellite1; they move to the ceiling speakers with THEopenHome's own Satellite1 firmware.
+This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off.
+
+**Timers** ring in the same speakers with THEopenHome's Satellite1 firmware (`theopenhome/timers.yaml`). THEopenHome says *"Timern pasta är klar"* every few seconds until it is stopped. Say "Stop" or press the Satellite1's button, as before. Without a speaker in the room, or without Home Assistant, the Satellite1 rings itself. THEopenHome puts the firmware parts in `/config/esphome/theopenhome/`, where the ESPHome Device Builder finds them. The trained "Hej huset" model goes there too.
 
 ## Suggestions from the house AI
 
@@ -149,6 +151,16 @@ Each person in the house gets a voice profile, so the assistant knows who is ask
 - **"It wasn't Lisa, it was Erik"** (*"Det var inte Lisa, det var Erik"*) moves the last question to Erik.
 - **New owner:** **Configure → New owner** forgets every voice and every person's role.
 - Recognising a voice is not a login: it chooses the role, and never unlocks anything. Short commands are harder; it works best from about two seconds of speech.
+
+## Recording the wake word "Hej huset"
+
+THEopenHome's own wake word is trained on the Mac Studio, and it gets much better with the household's own voices. **Configure → Wake word** records them on a Satellite1, through the same microphones that will listen for it:
+
+1. Choose who is speaking and which Satellite1. It asks for *Hej huset* about 20 times (normally, quietly, quickly, a few steps away), then for eight words that are not it (*hej*, *huset*, *hela huset* ...). About three minutes per person.
+2. The audio goes to the brain, which saves it as WAV files on the Mac Studio, in the folders the wake word trainer reads. Home Assistant keeps none of it.
+3. When the training is done, **Configure → Wake word → Delete all recordings** removes them from the Mac.
+
+It needs the brain and *Recognise who is speaking* (the audio comes through THEopenHome's speech-to-text). How the model is trained and put on the Satellite1: [Wake word](https://github.com/Hemportalen/THEopenHome/blob/main/Satellite1/docs/wake-word.md).
 
 ## Things to know
 

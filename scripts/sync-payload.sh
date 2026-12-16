@@ -9,7 +9,7 @@ rm -rf "$dst"
 mkdir -p "$dst"
 cd "$src"
 for d in packages/theopenhome themes/theopenhome blueprints/automation/theopenhome \
-         blueprints/script/theopenhome custom_sentences; do
+         blueprints/script/theopenhome custom_sentences esphome/theopenhome; do
   [ -d "$d" ] || continue
   mkdir -p "$dst/$d"
   cp -R "$d/." "$dst/$d/"

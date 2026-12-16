@@ -203,6 +203,7 @@
           "reply": "Answers (where the assistant speaks)",
           "satellite1": "Voice (wake word, sensitivity, assistant)",
           "people": "People (who is speaking, and their role)",
+          "wake_word": "Wake word (record Hej huset)",
           "new_owner": "New owner (forget every voice)"
         }
       },
@@ -241,6 +242,15 @@
         "data": {
           "confirm": "Yes, forget every voice"
         }
+      },
+      "wake_word": {
+        "title": "Record Hej huset",
+        "description": "Stand at a Satellite1. It asks you to say Hej huset about 20 times (normally, quietly, quickly, a few steps away) and then a few words that are not it. It takes about three minutes. Do it once per person in the household.\n\nRecorded so far: {recorded}\n\nThe recordings stay on the Mac Studio, in {folder}. Import that folder in the wake word trainer (Samples), and add these to Phrases to reject: {reject}.",
+        "data": {
+          "person": "Who is speaking",
+          "satellite": "Satellite1",
+          "delete": "Delete all recordings instead (when the training is done)"
+        }
       }
     },
     "abort": {
@@ -248,12 +258,21 @@
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
       "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "nothing_changed": "Nothing was changed.",
-      "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten."
+      "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten.",
+      "wake_word_needs_brain": "Recording Hej huset needs the brain on the Mac Studio and Recognise who is speaking. Turn them on under Assistant.",
+      "brain_unreachable": "The brain on the Mac Studio does not answer.",
+      "wake_word_deleted": "The recordings of Hej huset have been deleted from the Mac Studio.",
+      "wake_word_too_few": "Only {positive} recordings of Hej huset from {name} reached the Mac Studio. Check that the Satellite1 uses the voice assistant with THEopenHome as speech-to-text, and try again.",
+      "wake_word_recorded": "Thank you {name}. {positive} recordings of Hej huset and {negative} of other words are saved on the Mac Studio."
     },
     "error": {
       "speaker_missing": "Choose a speaker.",
       "cannot_connect": "Could not reach the brain at that address. Is it running on the Mac?",
-      "invalid_token": "The brain did not accept the token."
+      "invalid_token": "The brain did not accept the token.",
+      "wake_word_choose": "Choose both a person and a Satellite1."
+    },
+    "progress": {
+      "wake_word": "Answer the Satellite1. It asks for Hej huset, and then for a few words that are not it."
     }
   },
   "selector": {
