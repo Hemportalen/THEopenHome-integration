@@ -10,23 +10,35 @@
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
         }
-      }
-    },
-    "abort": {
-      "single_instance_allowed": "THEopenHome är redan installerat."
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "THEopenHome",
-        "description": "Vad vill du ändra?",
-        "menu_options": {
-          "modules": "Moduler (paket som installeras)",
-          "wallswitch": "THEwallSwitch (vridknappar och toggle-brytare)"
+      },
+      "add": {
+        "title": "Lägg till i THEopenHome",
+        "description": "Vilken sorts enhet vill du lägga till?",
+        "data": {
+          "kind": "Enhet"
         }
       },
-      "modules": {
+      "found": {
+        "title": "{type} hittade",
+        "description": "Nya {type} har hittats i nätverket. Tryck Skicka för att se alla och välja rum för var och en."
+      },
+      "device": {
+        "title": "{type} {number} av {count}: {device}",
+        "description": "Välj vilket rum den här {type} sitter i och vad den ska heta.",
+        "data": {
+          "name": "Namn",
+          "area": "Rum"
+        }
+      },
+      "reconfigure_device": {
+        "title": "Konfigurera om {name}",
+        "description": "Enhetens namn och rum. Vad modulerna gör ställer du in under Konfigurera.",
+        "data": {
+          "name": "Namn",
+          "area": "Rum"
+        }
+      },
+      "reconfigure": {
         "title": "THEopenHome",
         "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
         "data": {
@@ -36,11 +48,35 @@
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
         }
       },
-      "wallswitch": {
-        "title": "THEwallSwitch",
-        "description": "Välj styrenhet.",
+      "pick": {
+        "title": "{type} hittade",
+        "description": "{count} {type} hittades i nätverket och är inte tillagda än. Välj vilka som ska läggas till nu. Sedan väljer du rum och namn för var och en, en i taget.",
         "data": {
-          "controller": "Styrenhet"
+          "devices": "Enheter"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Enheten är redan tillagd.",
+      "already_in_progress": "Enheten har lagts till i kortet som redan är öppet.",
+      "not_supported": "Enheten är inte en THEopenHome-enhet.",
+      "no_devices_found": "Inga THEopenHome-enheter hittades som inte redan är tillagda. Anslut enheten till nätverket, så hittar Home Assistant den själv.",
+      "nothing_chosen": "Ingen enhet valdes.",
+      "reconfigure_successful": "Sparat.",
+      "single_instance_allowed": "THEopenHome är redan installerat."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "modules": {
+        "title": "THEopenHome",
+        "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
+        "data": {
+          "modules": "Moduler"
+        },
+        "data_description": {
+          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
         }
       },
       "ws_slots": {
@@ -108,7 +144,7 @@
       }
     },
     "abort": {
-      "no_wallswitch": "Ingen THEwallSwitch-styrenhet hittades. Lägg först till den under Inställningar → Enheter och tjänster (den visas som en upptäckt ESPHome-enhet).",
+      "no_wallswitch": "THEwallSwitch är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
       "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress."
     }
   },
@@ -207,7 +243,7 @@
     },
     "wallswitch_new_module": {
       "title": "THEwallSwitch: ny {module} på {address}",
-      "description": "{controller} har hittat en {module} på adress {address}. Ställ in den under Inställningar → Enheter och tjänster → THEopenHome → Konfigurera → THEwallSwitch."
+      "description": "{controller} har hittat en {module} på adress {address}. Ställ in den under Inställningar → Enheter och tjänster → THEopenHome → {controller} → Konfigurera."
     },
     "wallswitch_missing_module": {
       "title": "THEwallSwitch: {name} hittas inte",

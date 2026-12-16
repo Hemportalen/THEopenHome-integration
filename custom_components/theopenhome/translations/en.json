@@ -10,23 +10,35 @@
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
         }
-      }
-    },
-    "abort": {
-      "single_instance_allowed": "THEopenHome is already set up."
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "THEopenHome",
-        "description": "What do you want to change?",
-        "menu_options": {
-          "modules": "Modules (packages to install)",
-          "wallswitch": "THEwallSwitch (knobs and toggle switches)"
+      },
+      "add": {
+        "title": "Add to THEopenHome",
+        "description": "Which kind of device do you want to add?",
+        "data": {
+          "kind": "Device"
         }
       },
-      "modules": {
+      "found": {
+        "title": "{type} found",
+        "description": "New {type} have been found on the network. Press Submit to see all of them and choose the room for each."
+      },
+      "device": {
+        "title": "{type} {number} of {count}: {device}",
+        "description": "Choose the room this {type} is in, and its name.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_device": {
+        "title": "Reconfigure {name}",
+        "description": "The name and room of the device. What its modules do is set under Configure.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure": {
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
@@ -36,11 +48,35 @@
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
         }
       },
-      "wallswitch": {
-        "title": "THEwallSwitch",
-        "description": "Choose the THEwallSwitch controller.",
+      "pick": {
+        "title": "{type} found",
+        "description": "{count} {type} found on the network and not added yet. Choose the ones to add now. Next you choose the room and name for each, one at a time.",
         "data": {
-          "controller": "Controller"
+          "devices": "Devices"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This device is already added.",
+      "already_in_progress": "This device has been added to the card that is already open.",
+      "not_supported": "This device is not a THEopenHome device.",
+      "no_devices_found": "No THEopenHome devices found that are not added yet. Connect the device to the network; Home Assistant finds it by itself.",
+      "nothing_chosen": "No device was chosen.",
+      "reconfigure_successful": "Saved.",
+      "single_instance_allowed": "THEopenHome is already set up."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "modules": {
+        "title": "THEopenHome",
+        "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
+        "data": {
+          "modules": "Modules"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
         }
       },
       "ws_slots": {
@@ -108,7 +144,7 @@
       }
     },
     "abort": {
-      "no_wallswitch": "No THEwallSwitch controller found. Add it in Settings → Devices & services first (it shows up as a discovered ESPHome device).",
+      "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address."
     }
   },
@@ -207,7 +243,7 @@
     },
     "wallswitch_new_module": {
       "title": "THEwallSwitch: new {module} on {address}",
-      "description": "{controller} found a {module} on address {address}. Set it up in Settings → Devices & services → THEopenHome → Configure → THEwallSwitch."
+      "description": "{controller} has found a {module} at address {address}. Set it up under Settings → Devices & services → THEopenHome → {controller} → Configure."
     },
     "wallswitch_missing_module": {
       "title": "THEwallSwitch: {name} not found",

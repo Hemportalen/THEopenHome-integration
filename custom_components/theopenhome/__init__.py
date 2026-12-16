@@ -4,34 +4,52 @@ Installs and updates the THEopenHome packages, blueprints, themes and voice
 commands in Home Assistant's config folder, creates the labels the packages
 look for, and tells the user through repairs when a restart or a value in
 secrets.yaml is needed.
+
+There is one config entry for the house (the packages and modules) and one
+per THEopenHome device (see devices.py), each with its own row and
+Reconfigure under Settings > Devices & services > THEopenHome.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import logging
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.check_config import async_check_ha_config_file
 
 from .const import (
     ALL_MODULES,
+    CONF_APPLY,
+    CONF_AREA,
+    CONF_MAC,
     CONF_MODULES,
+    CONF_NAME,
+    CONF_SLOTS,
     DEFAULT_MODULES,
     DOMAIN,
+    HOUSE_UNIQUE_ID,
     ISSUE_CONFIG,
     ISSUE_INVALID,
     ISSUE_RESTART,
     ISSUE_SECRETS,
+    KIND_HOUSE,
+    KIND_WALLSWITCH,
     LABELS,
     PAYLOAD_DIR,
     REQUIRED_MODULES,
 )
 from .installer import SyncResult, restore_backup, sync
-from .wallswitch import WallSwitchManager
+from .devices import async_apply_name_and_area, async_link_device, device_for_mac, entry_kind
+from .wallswitch import CONF_WALLSWITCH, WallSwitchManager, legacy_settings
+
+DATA_MANAGER = "wallswitch_manager"
+DATA_USERS = "manager_users"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,7 +61,17 @@ def selected_modules(entry: ConfigEntry) -> list[str]:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up THEopenHome from a config entry."""
+    """Set up the house or one device."""
+    await _async_start_manager(hass, entry)
+    if entry_kind(entry) == KIND_WALLSWITCH:
+        return await _async_setup_wallswitch(hass, entry)
+    return await _async_setup_house(hass, entry)
+
+
+async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Install the packages, labels and repairs."""
+    if entry.unique_id is None:
+        hass.config_entries.async_update_entry(entry, unique_id=HOUSE_UNIQUE_ID)
     modules = selected_modules(entry)
     config_dir = Path(hass.config.config_dir)
     result: SyncResult = await hass.async_add_executor_job(
@@ -61,38 +89,140 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _ensure_labels(hass, modules)
     _update_issues(hass, result)
+    await _async_move_wallswitch_settings(hass, entry)
 
-    manager = WallSwitchManager(hass, entry)
-    await manager.async_start()
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"modules": modules, "wallswitch": manager}
-
+    hass.data[DOMAIN][entry.entry_id] = {"modules": modules}
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry. There are no platforms to unload."""
-    data = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
-    if data:
-        data["wallswitch"].async_stop()
+async def _async_setup_wallswitch(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """One THEwallSwitch controller: its row, name, room and module settings."""
+    async_link_device(hass, entry)
+    if entry.data.get(CONF_APPLY):
+        _apply_once(hass, entry)
+    hass.data[DOMAIN][entry.entry_id] = {}
+    entry.async_on_unload(entry.add_update_listener(_async_device_updated))
+    _manager(hass).refresh()
     return True
 
 
+@callback
+def _apply_once(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Give the device the name and room from the flow, once.
+
+    Later changes on the device page win. If ESPHome has not added the device
+    yet, wait for it.
+    """
+    mac = entry.data[CONF_MAC]
+
+    @callback
+    def _try(_event: Event | None = None) -> None:
+        device = device_for_mac(hass, mac)
+        if device is None or not device.identifiers:
+            return
+        async_apply_name_and_area(hass, mac, entry.data.get(CONF_NAME), entry.data.get(CONF_AREA))
+        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_APPLY: False})
+        if unsub[0] is not None:
+            unsub[0]()
+            unsub[0] = None
+
+    unsub: list[Callable[[], None] | None] = [None]
+    unsub[0] = hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _try)
+    entry.async_on_unload(lambda: unsub[0]() if unsub[0] else None)
+    _try()
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a config entry. There are no platforms to unload."""
+    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    _stop_manager(hass, entry)
+    return True
+
+
+async def _async_start_manager(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """One manager runs the THEwallSwitch actions while any entry is loaded."""
+    data = hass.data.setdefault(DOMAIN, {})
+    users: set[str] = data.setdefault(DATA_USERS, set())
+    users.add(entry.entry_id)
+    if DATA_MANAGER not in data:
+        manager = WallSwitchManager(hass)
+        data[DATA_MANAGER] = manager
+        await manager.async_start()
+
+
+def _stop_manager(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    data = hass.data.get(DOMAIN, {})
+    users: set[str] = data.get(DATA_USERS, set())
+    users.discard(entry.entry_id)
+    if not users and DATA_MANAGER in data:
+        data.pop(DATA_MANAGER).async_stop()
+    elif DATA_MANAGER in data:
+        data[DATA_MANAGER].refresh()
+
+
+def _manager(hass: HomeAssistant) -> WallSwitchManager:
+    return hass.data[DOMAIN][DATA_MANAGER]
+
+
+async def _async_device_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """New module settings apply at once."""
+    if DATA_MANAGER in hass.data.get(DOMAIN, {}):
+        _manager(hass).refresh()
+
+
+async def _async_move_wallswitch_settings(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Version 0.2 kept every controller's settings on the house entry.
+
+    Give each controller its own entry with those settings, then drop them
+    from the house entry.
+    """
+    old = legacy_settings(entry)
+    if not old:
+        return
+    dev_reg = dr.async_get(hass)
+    kept: dict = {}
+    for device_id, slots in old.items():
+        device = dev_reg.async_get(device_id)
+        mac = next(
+            (value for kind, value in device.connections if kind == dr.CONNECTION_NETWORK_MAC), None
+        ) if device else None
+        if mac is None:
+            _LOGGER.warning("THEopenHome: THEwallSwitch %s has no MAC address; its settings stay on the house entry", device_id)
+            kept[device_id] = slots
+            continue
+        await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": "add_device"},
+            data={
+                "kind": KIND_WALLSWITCH,
+                CONF_MAC: dr.format_mac(mac),
+                CONF_NAME: device.name_by_user or device.name or "THEwallSwitch",
+                CONF_SLOTS: slots,
+            },
+        )
+    options = {k: v for k, v in entry.options.items() if k != CONF_WALLSWITCH}
+    if kept:
+        options[CONF_WALLSWITCH] = kept
+    hass.config_entries.async_update_entry(entry, options=options)
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Clean up issues when the integration is removed.
+    """Clean up issues when the house entry is removed.
 
     The installed files are left in place, so the house keeps working.
     Delete /config/packages/theopenhome by hand to remove them.
     """
+    if entry_kind(entry) != KIND_HOUSE:
+        return
     for issue in (ISSUE_RESTART, ISSUE_SECRETS, ISSUE_CONFIG, ISSUE_INVALID):
         ir.async_delete_issue(hass, DOMAIN, issue)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload when the user changes the modules; THEwallSwitch settings apply at once."""
+    """Reload the house when the user changes the modules."""
     data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if data and data["modules"] == selected_modules(entry):
-        data["wallswitch"].refresh()
         return
     await hass.config_entries.async_reload(entry.entry_id)
 
