@@ -31,6 +31,7 @@ from .const import (
     REQUIRED_MODULES,
 )
 from .installer import SyncResult, restore_backup, sync
+from .wallswitch import WallSwitchManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,12 +62,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _ensure_labels(hass, modules)
     _update_issues(hass, result)
 
+    manager = WallSwitchManager(hass, entry)
+    await manager.async_start()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"modules": modules, "wallswitch": manager}
+
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry. There are no platforms to unload."""
+    data = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    if data:
+        data["wallswitch"].async_stop()
     return True
 
 
@@ -81,7 +89,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload when the user changes the modules."""
+    """Reload when the user changes the modules; Wall Switch settings apply at once."""
+    data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if data and data["modules"] == selected_modules(entry):
+        data["wallswitch"].refresh()
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

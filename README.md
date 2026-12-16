@@ -43,6 +43,45 @@ Updates show up in HACS. After an update, restart once to get the new integratio
 
 Devices are found through areas, device classes and labels, so no package names a real device. Each module's README in `/config/packages/theopenhome/<module>/` explains what it needs.
 
+## Wall Switch
+
+THEopenHome's [Wall Switch](https://github.com/Hemportalen/THEopenHome/tree/main/Wall%20Switch) is an ESP32 controller with Ethernet (PoE) that reads up to 8 THEsmartKnob and THEtoggleSwitches modules. The integration decides what they do:
+
+1. Add the controller in **Settings → Devices & services** (it shows up as a discovered ESPHome device).
+2. Open **THEopenHome → Configure → Wall Switch**. Every module the controller has found is listed by its I2C address.
+3. Choose a name, a room and a category for each module, then what it controls.
+
+| THEsmartKnob | Turn | Press |
+|---|---|---|
+| Volume | volume | play/pause |
+| Lighting | brightness | on/off |
+| Curtains | position | open/close |
+| Temperature | set point | |
+| Colour temperature | warmer/cooler | on/off |
+| Fan speed | speed | on/off |
+| Own automation | events only | events only |
+
+Turning while the knob is held down can control a second entity, with its own category.
+
+| THEtoggleSwitches (per toggle) | L1 | L2 |
+|---|---|---|
+| On/Off | on | off |
+| Lighting | on, with brightness and colour temperature | off |
+| Curtains/blinds | open | close |
+| Scene | scene A | scene B |
+| Fan/ventilation | boost speed | normal speed |
+| Garage door/gate | open | close |
+| House mode | option A | option B |
+| Media | play | pause |
+| Own automation | events only | events only |
+
+On/Off and Lighting can also switch on every flip, wherever the toggle points.
+
+- The settings belong to the I2C address, so a replacement module with the same DIP setting works straight away.
+- Each module becomes its own device in the room you choose. Entities that do not fit the module are hidden.
+- **Settings → Repairs** tells you about a module that is not set up yet, a module that has gone missing and a toggle with a wiring fault.
+- Locks and the alarm are deliberately not categories: a switch on the wall should not unlock the door.
+
 ## Things to know
 
 - The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.
