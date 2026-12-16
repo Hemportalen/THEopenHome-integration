@@ -1,0 +1,160 @@
+# THEopenHome – Panels
+#
+# House-wide settings for the wall panels. Each panel keeps its own settings (room,
+# orientation, view, theme) in the panel integration and in retained MQTT, and is set
+# on the panel under Settings and Admin. The helpers here are the defaults a new or
+# reinstalled panel starts with, and the settings that are shared by every panel that
+# follows the house (theme sync).
+#
+#   input_select.theopenhome_panel_view          Modern, Classic, Compact, Minimal
+#   input_select.theopenhome_panel_theme         dark, light, auto (follows the room's light)
+#   input_select.theopenhome_panel_screensaver   modern, slideshow, music, off
+#   input_select.theopenhome_panel_orientation   portrait (720×1280), landscape (1280×720)
+#   input_boolean.theopenhome_panel_theme_sync   every panel uses the same theme
+#   input_boolean.theopenhome_panel_greeting     greet on presence
+#   input_number.theopenhome_panel_screensaver_after
+#   input_number.theopenhome_panel_brightness_day / _night
+#
+# sensor.theopenhome_panel_settings collects all of it in one place (attributes), so
+# the panel integration reads one entity. Its `brightness` attribute is the screen
+# brightness to use right now: the night value when the house mode is night, the day
+# value otherwise. With theme auto, `dark` follows the lighting phase (lighting package).
+#
+# Slideshow images: /config/www/skarmslackare/bildspel/ (never committed).
+
+input_select:
+  theopenhome_panel_view:
+    name: "THEopenHome panel view"
+    icon: mdi:view-dashboard-variant
+    options:
+      - Modern
+      - Classic
+      - Compact
+      - Minimal
+  theopenhome_panel_theme:
+    name: "THEopenHome panel theme"
+    icon: mdi:theme-light-dark
+    options:
+      - dark
+      - light
+      - auto
+  theopenhome_panel_screensaver:
+    name: "THEopenHome panel screensaver"
+    icon: mdi:monitor-shimmer
+    options:
+      - modern
+      - slideshow
+      - music
+      - "off"
+  theopenhome_panel_orientation:
+    name: "THEopenHome panel orientation"
+    icon: mdi:phone-rotate-landscape
+    options:
+      - portrait
+      - landscape
+
+input_boolean:
+  theopenhome_panel_theme_sync:
+    name: "THEopenHome panel theme on every panel"
+    icon: mdi:sync
+  theopenhome_panel_greeting:
+    name: "THEopenHome panel greeting"
+    icon: mdi:hand-wave
+
+input_number:
+  theopenhome_panel_screensaver_after:
+    name: "THEopenHome panel screensaver after"
+    icon: mdi:timer-outline
+    min: 0.5
+    max: 60
+    step: 0.5
+    unit_of_measurement: min
+    mode: box
+  theopenhome_panel_brightness_day:
+    name: "THEopenHome panel brightness day"
+    icon: mdi:brightness-7
+    min: 5
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  theopenhome_panel_brightness_night:
+    name: "THEopenHome panel brightness night"
+    icon: mdi:brightness-3
+    min: 1
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+
+template:
+  - sensor:
+      - name: "THEopenHome panel settings"
+        unique_id: theopenhome_panel_settings
+        icon: mdi:tablet-dashboard
+        state: "{{ states('input_select.theopenhome_panel_view') }}"
+        attributes:
+          view: "{{ states('input_select.theopenhome_panel_view') }}"
+          theme: "{{ states('input_select.theopenhome_panel_theme') }}"
+          theme_sync: "{{ is_state('input_boolean.theopenhome_panel_theme_sync', 'on') }}"
+          dark: >
+            {%- set theme = states('input_select.theopenhome_panel_theme') -%}
+            {%- if theme == 'auto' -%}
+              {{ states('sensor.theopenhome_lighting_phase') in ['evening', 'night']
+                 or (states('sensor.theopenhome_lighting_phase') in ['unknown', 'unavailable']
+                     and is_state('sun.sun', 'below_horizon')) }}
+            {%- else -%}
+              {{ theme != 'light' }}
+            {%- endif -%}
+          screensaver: "{{ states('input_select.theopenhome_panel_screensaver') }}"
+          screensaver_after_s: "{{ (states('input_number.theopenhome_panel_screensaver_after') | float(2) * 60) | int }}"
+          orientation: "{{ states('input_select.theopenhome_panel_orientation') }}"
+          greeting: "{{ is_state('input_boolean.theopenhome_panel_greeting', 'on') }}"
+          brightness: >
+            {{ states('input_number.theopenhome_panel_brightness_night') | int(10)
+               if is_state('input_select.theopenhome_house_mode', 'night')
+               else states('input_number.theopenhome_panel_brightness_day') | int(80) }}
+          home_name: "{{ state_attr('zone.home', 'friendly_name') }}"
+
+automation:
+  - id: theopenhome_panels_defaults
+    alias: "THEopenHome – Paneler: standardvärden"
+    description: Sets the panel helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'panels' not in (state_attr('sensor.theopenhome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 8
+      - repeat:
+          for_each:
+            - { entity: input_select.theopenhome_panel_view, option: Modern }
+            - { entity: input_select.theopenhome_panel_theme, option: dark }
+            - { entity: input_select.theopenhome_panel_screensaver, option: modern }
+            - { entity: input_select.theopenhome_panel_orientation, option: portrait }
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                option: "{{ repeat.item.option }}"
+      - repeat:
+          for_each:
+            - { entity: input_number.theopenhome_panel_screensaver_after, value: 2 }
+            - { entity: input_number.theopenhome_panel_brightness_day, value: 80 }
+            - { entity: input_number.theopenhome_panel_brightness_night, value: 10 }
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                value: "{{ repeat.item.value }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id:
+            - input_boolean.theopenhome_panel_theme_sync
+            - input_boolean.theopenhome_panel_greeting
+      - event: theopenhome_defaults_applied
+        event_data:
+          package: panels

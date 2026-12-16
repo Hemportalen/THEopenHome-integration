@@ -1,0 +1,76 @@
+"""Tests for setup, labels, repairs and the config flow."""
+
+from pathlib import Path
+from unittest.mock import patch
+
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import label_registry as lr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.theopenhome.const import CONF_MODULES, DOMAIN, LABELS
+
+
+async def test_flow_creates_entry(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    with patch("custom_components.theopenhome.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_MODULES: ["lighting", "presence"]}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {CONF_MODULES: ["presence", "lighting"]}
+
+    again = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert again["type"] is FlowResultType.ABORT
+
+
+async def test_setup_installs_files_labels_and_issues(hass: HomeAssistant) -> None:
+    config_dir = Path(hass.config.config_dir)
+    (config_dir / "configuration.yaml").write_text("homeassistant:\n  name: Home\n")
+    entry = MockConfigEntry(domain=DOMAIN, options={CONF_MODULES: ["presence", "lighting"]})
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert (config_dir / "packages/theopenhome/lighting/theopenhome_lighting.yaml").exists()
+    assert not (config_dir / "packages/theopenhome/energy").exists()
+
+    labels = lr.async_get(hass)
+    assert labels.async_get_label("theopenhome_evening") is not None
+    assert labels.async_get_label("theopenhome_notify") is not None  # core
+    assert labels.async_get_label("theopenhome_pool") is None  # outdoor not chosen
+
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, "restart_required") is not None
+
+
+async def test_all_label_names_slug_to_their_ids(hass: HomeAssistant) -> None:
+    registry = lr.async_get(hass)
+    for label_id, spec in LABELS.items():
+        assert registry.async_create(str(spec["name"])).label_id == label_id
+
+
+async def test_options_flow_removes_module(hass: HomeAssistant) -> None:
+    config_dir = Path(hass.config.config_dir)
+    (config_dir / "configuration.yaml").write_text("homeassistant:\n  name: Home\n")
+    entry = MockConfigEntry(domain=DOMAIN, options={CONF_MODULES: ["energy"]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (config_dir / "packages/theopenhome/energy").is_dir()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_MODULES: ["climate"]}
+    )
+    await hass.async_block_till_done()
+    assert not (config_dir / "packages/theopenhome/energy").exists()
+    assert (config_dir / "packages/theopenhome/climate").is_dir()

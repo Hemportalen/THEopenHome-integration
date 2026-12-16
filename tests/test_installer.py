@@ -1,0 +1,118 @@
+"""Tests for the file installer (no Home Assistant needed)."""
+
+from pathlib import Path
+
+from custom_components.theopenhome.const import ALL_MODULES, PAYLOAD_DIR
+from custom_components.theopenhome.installer import restore_backup, sync
+
+CONF = """default_config:
+
+homeassistant:
+  name: Home
+  unit_system: metric
+
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+"""
+
+
+def run(config: Path, modules=ALL_MODULES):
+    return sync(config, PAYLOAD_DIR, modules, ALL_MODULES, stamp="test")
+
+
+def test_fresh_install(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    result = run(tmp_path)
+
+    core = tmp_path / "packages/theopenhome/core/theopenhome_core.yaml"
+    assert core.exists()
+    assert (tmp_path / "packages/theopenhome/panels/theopenhome_panels.yaml").exists()
+    assert (tmp_path / "www/skarmslackare/bildspel").is_dir()
+
+    conf = (tmp_path / "configuration.yaml").read_text()
+    assert "  packages: !include_dir_named packages" in conf
+    assert conf.count("themes:") == 1
+    assert (tmp_path / "configuration.yaml.theopenhome-backup-test").read_text() == CONF
+    assert result.backup == "configuration.yaml.theopenhome-backup-test"
+    assert result.changed and not result.manual_includes
+
+
+def test_second_run_changes_nothing(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    run(tmp_path)
+    again = run(tmp_path)
+    assert not again.changed
+    assert again.backup is None
+
+
+def test_owned_files_updated_user_files_kept(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    run(tmp_path)
+    core = tmp_path / "packages/theopenhome/core/theopenhome_core.yaml"
+    core.write_text("# edited\n")
+    own = tmp_path / "packages/my_package.yaml"
+    own.write_text("# mine\n")
+    readme = tmp_path / "custom_sentences/sv/README.md"
+    readme.write_text("# my readme\n")
+
+    result = run(tmp_path)
+    assert "packages/theopenhome/core/theopenhome_core.yaml" in result.updated
+    assert core.read_text() != "# edited\n"
+    assert own.read_text() == "# mine\n"
+    assert readme.read_text() == "# my readme\n"
+
+
+def test_deselected_module_removed(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    run(tmp_path)
+    result = run(tmp_path, ["core", "lighting"])
+    assert not (tmp_path / "packages/theopenhome/energy").exists()
+    assert (tmp_path / "packages/theopenhome/lighting").is_dir()
+    assert "packages/theopenhome/energy/theopenhome_energy.yaml" in result.removed
+
+
+def test_existing_packages_include_left_alone(tmp_path: Path) -> None:
+    conf = "homeassistant:\n  packages: !include packages.yaml\n"
+    (tmp_path / "configuration.yaml").write_text(conf)
+    result = run(tmp_path)
+    text = (tmp_path / "configuration.yaml").read_text()
+    assert "packages: !include packages.yaml" in text
+    assert "!include_dir_named" not in text
+    assert ("homeassistant", "packages", "!include_dir_named packages") in result.manual_includes
+    # frontend was missing, so it is added at the end.
+    assert text.endswith("frontend:\n  themes: !include_dir_merge_named themes\n")
+
+
+def test_indent_follows_block(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text("homeassistant:\n    name: Home\n")
+    run(tmp_path)
+    assert "    packages: !include_dir_named packages" in (
+        tmp_path / "configuration.yaml"
+    ).read_text()
+
+
+def test_one_line_parent_needs_manual(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text("homeassistant: !include ha.yaml\n")
+    result = run(tmp_path)
+    assert ("homeassistant", "packages", "!include_dir_named packages") in result.manual_includes
+
+
+def test_secrets_added_without_touching_existing(tmp_path: Path) -> None:
+    conf = CONF.replace("  name: Home", "  name: !secret home_name")
+    (tmp_path / "configuration.yaml").write_text(conf)
+    (tmp_path / "secrets.yaml").write_text("api_key: abc")
+    result = run(tmp_path)
+    secrets = (tmp_path / "secrets.yaml").read_text()
+    assert secrets.startswith("api_key: abc\n")
+    assert 'home_name: "My home"' in secrets
+    assert result.missing_secrets == ["home_name"]
+    assert not run(tmp_path).missing_secrets
+
+
+def test_restore_backup(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    result = run(tmp_path)
+    restore_backup(tmp_path, result.backup)
+    assert (tmp_path / "configuration.yaml").read_text() == CONF
