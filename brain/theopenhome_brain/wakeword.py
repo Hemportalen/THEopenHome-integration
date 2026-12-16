@@ -47,7 +47,11 @@ class WakeWordSamples:
         pcm = pcm[: int(MAX_SECONDS * SAMPLE_RATE) * 2]
         target = self.folder / safe(word) / KINDS[kind]
         target.mkdir(parents=True, exist_ok=True)
-        path = target / f"{safe(person)}-{int((now or time.time()) * 1000)}.wav"
+        stamp = int((now or time.time()) * 1000)
+        path = target / f"{safe(person)}-{stamp}.wav"
+        while path.exists():  # two recordings in the same millisecond: never overwrite one
+            stamp += 1
+            path = target / f"{safe(person)}-{stamp}.wav"
         with wave.open(str(path), "wb") as wav:
             wav.setnchannels(1)
             wav.setsampwidth(2)

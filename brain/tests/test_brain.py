@@ -275,3 +275,12 @@ async def test_wake_word_recordings(aiohttp_client, tmp_path) -> None:
     assert not (tmp_path.parent / "x").exists() and (tmp_path / "wakeword" / "x").exists()
     assert (await client.delete("/wakeword/samples", headers=auth)).status == 200
     assert not (tmp_path / "wakeword" / "hej_huset").exists()
+
+
+def test_wake_word_recordings_in_the_same_millisecond(tmp_path) -> None:
+    from theopenhome_brain.wakeword import WakeWordSamples
+
+    samples = WakeWordSamples(tmp_path)
+    first = samples.add("hej_huset", "positive", "person.lisa", speech(1, 1.0), now=1000.0)
+    second = samples.add("hej_huset", "positive", "person.lisa", speech(1, 1.0), now=1000.0)
+    assert first != second and first.exists() and second.exists()
