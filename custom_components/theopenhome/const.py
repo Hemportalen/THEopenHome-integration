@@ -44,11 +44,21 @@ CONF_SUGGESTIONS = "suggestions"
 CONF_SPEAK_SUGGESTIONS = "speak_suggestions"
 CONF_QUIET_START = "quiet_start"
 CONF_QUIET_END = "quiet_end"
-BRAIN_OPTIONS = (CONF_BRAIN_URL, CONF_BRAIN_TOKEN, CONF_SUGGESTIONS, CONF_SPEAK_SUGGESTIONS, CONF_QUIET_START, CONF_QUIET_END)
+BRAIN_OPTIONS = (
+    CONF_BRAIN_URL,
+    CONF_BRAIN_TOKEN,
+    CONF_SUGGESTIONS,
+    CONF_SPEAK_SUGGESTIONS,
+    CONF_QUIET_START,
+    CONF_QUIET_END,
+    "voice_id",
+)
 SERVICE_ANSWER = "suggestion_answer"
 
 # Who is speaking (options of the house entry).
-CONF_STT = "stt"  # the speech-to-text THEopenHome passes the audio on to (Whisper)
+CONF_VOICE_ID = "voice_id"  # recognise who is speaking (on by default with the brain)
+CONF_STT = "stt"  # the speech-to-text THEopenHome passes the audio on to (Whisper), found by itself
+CONF_VOICE_RESTORE = "voice_restore"  # {pipeline ID: its own speech-to-text}, to put back when turned off
 CONF_PEOPLE = "people"  # {person entity ID: role}
 ISSUE_ENROLL = "voice_enroll"  # + "_" + person object ID
 

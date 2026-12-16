@@ -165,7 +165,7 @@
           "speak_suggestions": "Say new suggestions in rooms where someone is",
           "quiet_start": "Quiet from (hour)",
           "quiet_end": "Quiet until (hour)",
-          "stt": "Speech-to-text for the words"
+          "voice_id": "Recognise who is speaking"
         },
         "data_description": {
           "agent": "For example an Ollama conversation agent with the AI tool Device control.",
@@ -174,7 +174,7 @@
           "brain_token": "Leave empty to keep the token you entered before.",
           "speak_suggestions": "Played on the room's ceiling speakers. Off: suggestions are only shown on the panels.",
           "quiet_start": "No new suggestions between these hours.",
-          "stt": "The speech-to-text THEopenHome passes the audio on to, for example Whisper. Choose THEopenHome as the speech-to-text of the Satellite1s' assistant to know who is speaking."
+          "voice_id": "Each person's own role, wherever they are. THEopenHome sets up the voice assistants by itself: their speech-to-text (Whisper) keeps doing the words."
         }
       },
       "role": {

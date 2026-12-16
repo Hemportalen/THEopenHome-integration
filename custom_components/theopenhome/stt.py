@@ -110,7 +110,7 @@ class TheOpenHomeSpeechToText(stt.SpeechToTextEntity):
             and metadata.channel == stt.AudioChannels.CHANNEL_MONO
         )
         brain = link(self.hass, self.entry)
-        if usable and brain is not None and heard:
+        if usable and brain is not None and heard and voice_id.enabled(self.entry):
             await self._who(brain, bytes(heard))
         return result
 

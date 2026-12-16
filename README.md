@@ -106,7 +106,7 @@ Each Satellite1 can have a role, so the assistant knows who it is talking to. **
 It applies straight away. To use it:
 
 1. **THEopenHome → Configure → Assistant:** choose the house AI agent (for example an Ollama conversation agent with the AI tool *Device control*), and an agent without AI tools for Satellite1s that may not control the house.
-2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. Turn *Prefer handling commands locally* off: THEopenHome answers simple commands itself (a repair offers to turn it off).
+2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. THEopenHome turns *Prefer handling commands locally* off by itself, since it answers simple commands itself.
 
 THEopenHome passes each question on to the chosen agent, with the room's role added to that agent's own instructions. The roles are instructions to the AI, not a lock: a local model mostly follows them, but not always. Turning off home control is a real limit.
 
@@ -141,7 +141,7 @@ The work is done on the Mac Studio, next to Ollama, by THEopenHome's **brain** (
 
 Each person in the house gets a voice profile, so the assistant knows who is asking and uses that person's own role in every room. It runs on the Mac Studio too (an ECAPA-TDNN model in the brain); no recordings are kept, only voice prints.
 
-1. **THEopenHome → Configure → Assistant:** choose the speech-to-text for the words (Whisper). In **Settings → Voice assistants**, choose **THEopenHome** as the speech-to-text of the Satellite1s' assistant.
+1. **THEopenHome → Configure → Assistant → Recognise who is speaking** (on by default once the brain is set up). THEopenHome sets up the voice assistants by itself: they get THEopenHome's speech-to-text, which passes the audio on to the one they had (Whisper) for the words. Turned off, each gets its own back.
 2. **Settings → Repairs** shows *Learn Lisa's voice* for every person without a profile. Lisa stands by a Satellite1 and reads 15 phrases aloud when it asks for them (about 3 minutes).
 3. **Configure → People:** each person's role (child, age, homework help, bedtime, own instructions, may control the house). When the voice is not recognised, the Satellite1's role is used.
 

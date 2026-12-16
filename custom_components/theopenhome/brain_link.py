@@ -239,6 +239,12 @@ class BrainLink:
 
     async def update_voice_issues(self) -> None:
         """A notice for every person whose voice the brain does not know yet."""
+        from . import voice_id
+
+        if not voice_id.enabled(self.entry):
+            for issue_id in [i for i in ir.async_get(self.hass).issues if i[0] == DOMAIN and i[1].startswith(f"{ISSUE_ENROLL}_")]:
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id[1])
+            return
         try:
             data = await self.request("GET", "/voice/profiles")
         except BrainError:
@@ -352,6 +358,9 @@ class BrainLink:
             )
         except BrainError as err:
             _LOGGER.debug("%s", err)
+        from . import voice_id
+
+        await voice_id.async_sync_pipelines(self.hass, self.entry)  # a new assistant gets it too
 
     @callback
     def _state_changed(self, event: Event) -> None:

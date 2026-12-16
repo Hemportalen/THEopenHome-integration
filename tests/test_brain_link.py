@@ -333,3 +333,37 @@ async def test_learning_a_voice(hass: HomeAssistant, aioclient_mock: AiohttpClie
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert len(questions) == 15 and questions[0].startswith("Säg: ")
     assert "enrolling" not in hass.data[DOMAIN]
+
+
+async def test_voice_assistants_are_set_up_by_themselves(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from custom_components.theopenhome import voice_id
+
+    brain(aioclient_mock, None)
+    entry = await _setup(hass)
+    hus = SimpleNamespace(id="hus", name="Hus", conversation_engine="conversation.theopenhome", stt_engine="stt.faster_whisper", prefer_local_intents=True)
+    other = SimpleNamespace(id="eng", name="English", conversation_engine="conversation.home_assistant", stt_engine="stt.cloud", prefer_local_intents=True)
+
+    async def update(_hass, pipeline, **changes):
+        for key, value in changes.items():
+            setattr(pipeline, key, value)
+
+    fake = SimpleNamespace(async_get_pipelines=lambda _hass: [hus, other], async_get_pipeline=lambda _hass: other, async_update_pipeline=update)
+    hass.config.components.add("assist_pipeline")
+    with patch.dict(sys.modules, {"homeassistant.components.assist_pipeline": fake}):
+        await voice_id.async_sync_pipelines(hass, entry)
+        ours = hus.stt_engine
+        assert ours.startswith("stt.") and ours != "stt.faster_whisper"
+        assert hus.prefer_local_intents is False
+        assert other.stt_engine == "stt.cloud"  # an assistant that does not use THEopenHome is left alone
+        assert entry.options["stt"] == "stt.faster_whisper"  # it still does the words
+        assert entry.options["voice_restore"] == {"hus": "stt.faster_whisper"}
+
+        hass.config_entries.async_update_entry(entry, options={**entry.options, "voice_id": False})
+        await hass.async_block_till_done()
+        await voice_id.async_sync_pipelines(hass, entry)
+        assert hus.stt_engine == "stt.faster_whisper"
+        assert entry.options["voice_restore"] == {}

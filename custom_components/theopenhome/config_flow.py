@@ -56,7 +56,6 @@ from .const import (
     CONF_SLOTS,
     CONF_SPEAK_SUGGESTIONS,
     CONF_SPEAKER,
-    CONF_STT,
     CONF_SUGGESTIONS,
     DEFAULT_MODULES,
     DOMAIN,
@@ -70,6 +69,7 @@ from .const import (
     REPLY_SPEAKER,
     TITLE,
 )
+from .const import CONF_VOICE_ID
 from . import brain_link, roles, satellite1, speakers
 
 CONF_PERSON_ENTITY = "person"
@@ -492,7 +492,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
                         CONF_SPEAK_SUGGESTIONS: user_input.get(CONF_SPEAK_SUGGESTIONS, False),
                         CONF_QUIET_START: int(user_input.get(CONF_QUIET_START, 23)),
                         CONF_QUIET_END: int(user_input.get(CONF_QUIET_END, 6)),
-                        CONF_STT: user_input.get(CONF_STT),
+                        CONF_VOICE_ID: user_input.get(CONF_VOICE_ID, True),
                     }
                 )
                 if url:
@@ -507,7 +507,6 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
                 {
                     vol.Optional(CONF_AGENT, description=_suggest(options.get(CONF_AGENT))): agents,
                     vol.Optional(CONF_AGENT_NO_CONTROL, description=_suggest(options.get(CONF_AGENT_NO_CONTROL))): agents,
-                    vol.Optional(CONF_STT, description=_suggest(options.get(CONF_STT))): _entity(("stt",)),
                     vol.Optional(CONF_BRAIN_URL, description=_suggest(options.get(CONF_BRAIN_URL))): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.URL)
                     ),
@@ -516,6 +515,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
                     vol.Required(CONF_SPEAK_SUGGESTIONS, default=options.get(CONF_SPEAK_SUGGESTIONS, False)): BooleanSelector(),
                     vol.Required(CONF_QUIET_START, default=options.get(CONF_QUIET_START, 23)): hour,
                     vol.Required(CONF_QUIET_END, default=options.get(CONF_QUIET_END, 6)): hour,
+                    vol.Required(CONF_VOICE_ID, default=options.get(CONF_VOICE_ID, True)): BooleanSelector(),
                 }
             ),
             errors=errors,

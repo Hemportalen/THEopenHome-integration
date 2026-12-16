@@ -19,7 +19,10 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_PEOPLE, DOMAIN
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers import entity_registry as er
+
+from .const import CONF_BRAIN_URL, CONF_PEOPLE, CONF_STT, CONF_VOICE_ID, CONF_VOICE_RESTORE, DOMAIN
 
 # The person who is speaking in this voice run (set by the speech-to-text, read by the assistant).
 SPEAKER: contextvars.ContextVar[Speaker | None] = contextvars.ContextVar("theopenhome_speaker", default=None)
@@ -116,3 +119,62 @@ def correction(hass: HomeAssistant, text: str, language: str) -> str | None:
         if state.name.casefold() == wanted or state.name.casefold().split()[0] == wanted:
             return state.entity_id
     return None
+
+
+def enabled(entry: ConfigEntry) -> bool:
+    """Voice recognition is on by default once the brain is set up."""
+    return bool(entry.options.get(CONF_BRAIN_URL)) and bool(entry.options.get(CONF_VOICE_ID, True))
+
+
+async def async_sync_pipelines(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Set up the voice assistants by themselves, so nothing has to be chosen by hand.
+
+    The assistants that use THEopenHome's assistant (or the preferred one, if
+    none does yet) get THEopenHome's speech-to-text while voice recognition is
+    on; the speech-to-text they had (Whisper) is remembered and does the words.
+    Turned off, each gets its own back. THEopenHome answers simple commands
+    itself, so "Prefer handling commands locally" is turned off in them too.
+    """
+    if "assist_pipeline" not in hass.config.components:
+        return
+    from homeassistant.components import assist_pipeline
+
+    from .speakers import assistant_entity_id
+
+    entities = er.async_get(hass)
+    ours = entities.async_get_entity_id("stt", DOMAIN, f"{entry.entry_id}-stt")
+    agent = assistant_entity_id(hass)
+    if ours is None:
+        return
+    pipelines = assist_pipeline.async_get_pipelines(hass)
+    targets = [p for p in pipelines if agent and p.conversation_engine == agent]
+    if not targets:
+        try:
+            targets = [assist_pipeline.async_get_pipeline(hass)]
+        except Exception:  # noqa: BLE001 - no pipeline yet
+            targets = []
+    restore: dict[str, str | None] = dict(entry.options.get(CONF_VOICE_RESTORE) or {})
+    inner = entry.options.get(CONF_STT)
+    if enabled(entry):
+        for pipeline in targets:
+            changes: dict[str, Any] = {}
+            if pipeline.stt_engine != ours:
+                restore[pipeline.id] = pipeline.stt_engine
+                inner = inner or pipeline.stt_engine
+                changes["stt_engine"] = ours
+            if agent and pipeline.conversation_engine == agent and pipeline.prefer_local_intents:
+                changes["prefer_local_intents"] = False
+            if changes:
+                await assist_pipeline.async_update_pipeline(hass, pipeline, **changes)
+    else:
+        by_id = {p.id: p for p in pipelines}
+        for pipeline_id, own in restore.items():
+            pipeline = by_id.get(pipeline_id)
+            if pipeline is not None and pipeline.stt_engine == ours:
+                await assist_pipeline.async_update_pipeline(hass, pipeline, stt_engine=own)
+        restore = {}
+    options = {**entry.options, CONF_VOICE_RESTORE: restore}
+    if inner and inner != ours:
+        options[CONF_STT] = inner
+    if options != dict(entry.options):
+        hass.config_entries.async_update_entry(entry, options=options)

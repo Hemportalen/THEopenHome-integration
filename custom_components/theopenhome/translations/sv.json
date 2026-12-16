@@ -165,7 +165,7 @@
           "speak_suggestions": "Säg nya förslag i rum där någon är",
           "quiet_start": "Tyst från (timme)",
           "quiet_end": "Tyst till (timme)",
-          "stt": "Tal till text för orden"
+          "voice_id": "Känn igen vem som pratar"
         },
         "data_description": {
           "agent": "Till exempel en Ollama-konversationsagent med AI-verktyget Enhetsstyrning.",
@@ -174,7 +174,7 @@
           "brain_token": "Lämna tomt för att behålla token du angav tidigare.",
           "speak_suggestions": "Spelas i rummets takhögtalare. Av: förslagen visas bara på panelerna.",
           "quiet_start": "Inga nya förslag mellan dessa timmar.",
-          "stt": "Tal till text som THEopenHome skickar ljudet vidare till, till exempel Whisper. Välj THEopenHome som tal till text i Satellite1-assistenten för att veta vem som pratar."
+          "voice_id": "Varje persons egen roll, var hen än är. THEopenHome ställer in röstassistenterna av sig självt: deras tal till text (Whisper) sköter fortfarande orden."
         }
       },
       "role": {
