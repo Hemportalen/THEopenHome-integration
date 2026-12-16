@@ -36,6 +36,17 @@ Logs: `~/Library/Logs/theopenhome-brain.log`. The history is kept for four weeks
 
 `/voice/*` keeps one voice profile per person: the average of their voice prints (ECAPA-TDNN from SpeechBrain, on the Mac's GPU). The install script installs it (`theopenhome-brain[voice]`); the model is downloaded the first time a voice is learned. A match needs a similarity of 0.45 and must be 0.08 closer than the next person; from 0.6 the question is added to the profile. No audio is kept.
 
+## Recordings of the wake word
+
+`/wakeword/*` saves recordings of "Hej huset" (and of words that are not it) from Home Assistant as 16 kHz mono WAV files, ready for the wake word trainer:
+
+```
+~/Library/Application Support/THEopenHome/wakeword/hej_huset/personal_samples/   the wake word
+~/Library/Application Support/THEopenHome/wakeword/hej_huset/negative_samples/   words that are not it
+```
+
+These are the only recordings the brain keeps. `DELETE /wakeword/samples` (or *Delete all recordings* in Home Assistant) removes them.
+
 ## Development
 
 ```bash

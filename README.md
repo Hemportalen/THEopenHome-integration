@@ -150,6 +150,16 @@ Each person in the house gets a voice profile, so the assistant knows who is ask
 - **New owner:** **Configure → New owner** forgets every voice and every person's role.
 - Recognising a voice is not a login: it chooses the role, and never unlocks anything. Short commands are harder; it works best from about two seconds of speech.
 
+## Recording the wake word "Hej huset"
+
+THEopenHome's own wake word is trained on the Mac Studio, and it gets much better with the household's own voices. **Configure → Wake word** records them on a Satellite1, through the same microphones that will listen for it:
+
+1. Choose who is speaking and which Satellite1. It asks for *Hej huset* about 20 times (normally, quietly, quickly, a few steps away), then for eight words that are not it (*hej*, *huset*, *hela huset* ...). About three minutes per person.
+2. The audio goes to the brain, which saves it as WAV files on the Mac Studio, in the folders the wake word trainer reads. Home Assistant keeps none of it.
+3. When the training is done, **Configure → Wake word → Delete all recordings** removes them from the Mac.
+
+It needs the brain and *Recognise who is speaking* (the audio comes through THEopenHome's speech-to-text). How the model is trained and put on the Satellite1: [Wake word](https://github.com/Hemportalen/THEopenHome/blob/main/Satellite1/docs/wake-word.md).
+
 ## Things to know
 
 - The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.

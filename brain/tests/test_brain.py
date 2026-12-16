@@ -245,3 +245,33 @@ async def test_voice_service(aiohttp_client, tmp_path) -> None:
     assert [p["person"] for p in profiles["profiles"]] == ["person.erik", "person.lisa"]
     await client.delete("/voice/profiles", headers=auth)
     assert (await (await client.get("/voice/profiles", headers=auth)).json()) == {"profiles": []}
+
+
+# ------------------------------------------------------------------ the wake word's recordings
+
+
+async def test_wake_word_recordings(aiohttp_client, tmp_path) -> None:
+    import wave
+
+    brain = Brain(Store(tmp_path / "brain.db"), FakeAI({"suggest": False}))
+    client = await aiohttp_client(make_app(brain, "hemligt"))
+    auth = {"Authorization": "Bearer hemligt"}
+    for kind in ("positive", "positive", "negative"):
+        response = await client.post(f"/wakeword/sample?kind={kind}&person=person.lisa", data=speech(1, 1.0), headers=auth)
+        assert (await response.json())["ok"]
+    too_short = await client.post("/wakeword/sample?person=person.lisa", data=speech(1, 0.1), headers=auth)
+    assert (await too_short.json()) == {"ok": False, "error": "too_short"}
+    wrong = await client.post("/wakeword/sample?kind=other&person=person.lisa", data=speech(1), headers=auth)
+    assert (await wrong.json()) == {"ok": False, "error": "kind"}
+    summary = await (await client.get("/wakeword/samples", headers=auth)).json()
+    assert summary["positive"] == {"total": 2, "people": {"person_lisa": 2}}
+    assert summary["negative"]["total"] == 1
+    folder = tmp_path / "wakeword" / "hej_huset" / "personal_samples"
+    assert summary["folder"] == str(folder.parent)
+    with wave.open(str(next(folder.glob("*.wav")))) as wav:
+        assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getnframes()) == (16000, 1, 2, 16000)
+    # The word cannot leave its folder.
+    await client.post("/wakeword/sample?word=../../x&person=../p", data=speech(1), headers=auth)
+    assert not (tmp_path.parent / "x").exists() and (tmp_path / "wakeword" / "x").exists()
+    assert (await client.delete("/wakeword/samples", headers=auth)).status == 200
+    assert not (tmp_path / "wakeword" / "hej_huset").exists()

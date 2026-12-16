@@ -14,6 +14,11 @@
     GET  /voice/profiles             the people with a voice profile
     DELETE /voice/profiles[/<id>]    forget one person, or everyone (a new owner)
 
+    POST /wakeword/sample?word=hej_huset&kind=positive|negative&person=<id>
+                                     a recording of the wake word, or of a word that is not it
+    GET  /wakeword/samples?word=hej_huset     how many recordings, per person, and where they are
+    DELETE /wakeword/samples?word=hej_huset   delete the recordings (when the training is done)
+
 Every request carries "Authorization: Bearer <token>".
 """
 
@@ -34,10 +39,13 @@ from .engine import Brain
 from .store import Store
 from .suggest import ollama_request, parse_ollama
 from .voice import Voices, speechbrain_embedder
+from .wakeword import WakeWordSamples
 
 _LOGGER = logging.getLogger(__name__)
 BRAIN = web.AppKey("brain", Brain)
 VOICES = web.AppKey("voices", Voices)
+WAKEWORD = web.AppKey("wakeword", WakeWordSamples)
+DEFAULT_WORD = "hej_huset"
 HABITS_AT = (3, 30)  # count the habits every night at 03:30
 
 
@@ -129,6 +137,32 @@ async def _forget(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+async def _wakeword_sample(request: web.Request) -> web.Response:
+    query = request.query
+    person = query.get("person", "").strip()
+    if not person:
+        raise web.HTTPBadRequest(text="person is missing")
+    try:
+        path = await asyncio.to_thread(
+            request.app[WAKEWORD].add,
+            query.get("word", DEFAULT_WORD),
+            query.get("kind", "positive"),
+            person,
+            await request.read(),
+        )
+    except ValueError as err:
+        return web.json_response({"ok": False, "error": str(err)})
+    return web.json_response({"ok": True, "file": path.name})
+
+
+async def _wakeword_samples(request: web.Request) -> web.Response:
+    word = request.query.get("word", DEFAULT_WORD)
+    if request.method == "DELETE":
+        await asyncio.to_thread(request.app[WAKEWORD].delete, word)
+        return web.json_response({"ok": True})
+    return web.json_response(await asyncio.to_thread(request.app[WAKEWORD].summary, word))
+
+
 async def _nightly(app: web.Application) -> None:
     """Count the habits once a night."""
     brain = app[BRAIN]
@@ -144,11 +178,14 @@ async def _nightly(app: web.Application) -> None:
                 _LOGGER.exception("Could not count the habits")
 
 
-def make_app(brain: Brain, token: str, voices: Voices | None = None) -> web.Application:
+def make_app(
+    brain: Brain, token: str, voices: Voices | None = None, wakeword: WakeWordSamples | None = None
+) -> web.Application:
     app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
     app["token"] = token
     app[BRAIN] = brain
     app[VOICES] = voices or Voices(brain.store, _lazy(speechbrain_embedder))
+    app[WAKEWORD] = wakeword or WakeWordSamples(brain.store.folder / "wakeword")
     app.add_routes(
         [
             web.get("/health", _health),
@@ -164,6 +201,9 @@ def make_app(brain: Brain, token: str, voices: Voices | None = None) -> web.Appl
             web.get("/voice/profiles", _profiles),
             web.delete("/voice/profiles", _forget),
             web.delete("/voice/profiles/{person}", _forget),
+            web.post("/wakeword/sample", _wakeword_sample),
+            web.get("/wakeword/samples", _wakeword_samples),
+            web.delete("/wakeword/samples", _wakeword_samples),
         ]
     )
 

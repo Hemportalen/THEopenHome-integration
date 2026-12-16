@@ -367,3 +367,91 @@ async def test_voice_assistants_are_set_up_by_themselves(hass: HomeAssistant, ai
         await voice_id.async_sync_pipelines(hass, entry)
         assert hus.stt_engine == "stt.faster_whisper"
         assert entry.options["voice_restore"] == {}
+
+
+async def test_recording_the_wake_word(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from homeassistant.components import stt
+    from homeassistant.core import SupportsResponse
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.theopenhome import wakeword
+
+    hass.config.language = "sv"
+    hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
+    brain(aioclient_mock, None)
+    summary = {"folder": "/Users/robert/THEopenHome/wakeword/hej_huset", "positive": {"total": 20, "people": {"person_lisa": 20}}}
+    aioclient_mock.get(f"{URL}/wakeword/samples?word=hej_huset", json=summary)
+    aioclient_mock.post(f"{URL}/wakeword/sample", json={"ok": True, "file": "x.wav"})
+    entry = await _setup(hass, {**OPTIONS, "stt": "stt.whisper"})
+    inner = MagicMock()
+    inner.supported_languages = ["sv"]
+
+    async def whisper(metadata, stream):
+        async for _chunk in stream:
+            pass
+        return stt.SpeechResult("hej huset", stt.SpeechResultState.SUCCESS)
+
+    inner.internal_async_process_audio_stream = AsyncMock(side_effect=whisper)
+    entity = hass.data["stt"].get_entity(er.async_get(hass).async_get_entity_id("stt", DOMAIN, f"{entry.entry_id}-stt"))
+    metadata = stt.SpeechMetadata(
+        language="sv",
+        format=stt.AudioFormats.WAV,
+        codec=stt.AudioCodecs.PCM,
+        bit_rate=stt.AudioBitRates.BITRATE_16,
+        sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
+        channel=stt.AudioChannels.CHANNEL_MONO,
+    )
+    questions: list[str] = []
+
+    async def ask(call: ServiceCall):
+        """The Satellite1: asks, and the answer goes through THEopenHome's speech-to-text."""
+        questions.append(call.data["question"])
+
+        async def audio():
+            yield b"\x01\x00" * 16000
+
+        await entity.async_process_audio_stream(metadata, audio())
+        return {"sentence": "hej huset"}
+
+    hass.services.async_register("assist_satellite", "ask_question", ask, supports_response=SupportsResponse.ONLY)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    assert "wake_word" in result["menu_options"]
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "wake_word"})
+    assert result["step_id"] == "wake_word"
+    assert result["description_placeholders"]["recorded"] == "Lisa 20"
+    assert "hela huset" in result["description_placeholders"]["reject"]
+    result = await flow.async_configure(result["flow_id"], {"person": "person.lisa", "delete": False})
+    assert result["errors"] == {"base": "wake_word_choose"}
+    with patch("custom_components.theopenhome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
+        result = await flow.async_configure(
+            result["flow_id"], {"person": "person.lisa", "satellite": "assist_satellite.kok", "delete": False}
+        )
+        await hass.async_block_till_done()
+    if result["type"] is not FlowResultType.ABORT:
+        result = await flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wake_word_recorded"
+    assert result["description_placeholders"] == {"name": "Lisa", "positive": "20", "negative": "8"}
+    assert len(questions) == len(wakeword.PROMPTS) and questions[0] == "Säg: Hej huset."
+    sent = [str(c[1]) for c in aioclient_mock.mock_calls if "/wakeword/sample" in str(c[1]) and c[0] == "POST"]
+    assert len(sent) == 28 and "kind=positive&person=person.lisa" in sent[0] and "kind=negative" in sent[-1]
+    assert wakeword.active(hass) is None
+    # Nothing is sent to the voice profiles while recording the wake word.
+    assert not any("/voice/" in str(c[1]) and c[0] == "POST" for c in aioclient_mock.mock_calls)
+
+    aioclient_mock.delete(f"{URL}/wakeword/samples?word=hej_huset", json={"ok": True})
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "wake_word"})
+    result = await flow.async_configure(result["flow_id"], {"delete": True})
+    assert result["reason"] == "wake_word_deleted"
+
+
+async def test_recording_the_wake_word_needs_the_brain(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    entry = await _setup(hass, {CONF_MODULES: []})
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "wake_word"})
+    assert result["reason"] == "wake_word_needs_brain"

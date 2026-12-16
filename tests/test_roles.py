@@ -120,7 +120,7 @@ async def test_house_chooses_the_agents(hass: HomeAssistant) -> None:
     house, _sat, _device = await _setup(hass)
     flow = hass.config_entries.options
     result = await flow.async_init(house.entry_id)
-    assert set(result["menu_options"]) == {"modules", "assistant", "people", "new_owner"}
+    assert set(result["menu_options"]) == {"modules", "assistant", "people", "wake_word", "new_owner"}
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "assistant"})
     result = await flow.async_configure(result["flow_id"], {"agent": "conversation.llama", "agent_no_control": "conversation.chat"})
     assert result["type"] is FlowResultType.CREATE_ENTRY

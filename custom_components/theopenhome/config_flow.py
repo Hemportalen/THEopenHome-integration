@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from typing import Any
 
@@ -70,7 +71,7 @@ from .const import (
     TITLE,
 )
 from .const import CONF_VOICE_ID
-from . import brain_link, roles, satellite1, speakers
+from . import brain_link, roles, satellite1, speakers, voice_id, wakeword
 
 CONF_PERSON_ENTITY = "person"
 from .devices import (
@@ -453,6 +454,8 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         self._slot: int | None = None
         self._draft: dict[str, Any] = {}
         self._person: str = ""
+        self._satellite: str = ""
+        self._record_task: asyncio.Task[wakeword.Recording] | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         kind = entry_kind(self.config_entry)
@@ -461,7 +464,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if kind == KIND_SATELLITE1:
             options = ["role", "reply", "satellite1"]
         else:
-            options = ["modules", "assistant", "people", "new_owner"]
+            options = ["modules", "assistant", "people", "wake_word", "new_owner"]
         return self.async_show_menu(
             step_id="init", menu_options=options, description_placeholders={"name": self.config_entry.title}
         )
@@ -581,6 +584,75 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="new_owner", data_schema=vol.Schema({vol.Required("confirm", default=False): BooleanSelector()})
         )
+
+    # ------------------------------------------------------------ Recording "Hej huset"
+
+    def _brain(self) -> brain_link.BrainLink | None:
+        return self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {}).get("brain")
+
+    async def async_step_wake_word(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Record "Hej huset" on a Satellite1, for training the wake word on the Mac Studio."""
+        brain = self._brain()
+        if brain is None or not voice_id.enabled(self.config_entry):
+            return self.async_abort(reason="wake_word_needs_brain")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("delete"):
+                try:
+                    await brain.request("DELETE", f"/wakeword/samples?word={wakeword.WORD}")
+                except brain_link.BrainError:
+                    return self.async_abort(reason="brain_unreachable")
+                return self.async_abort(reason="wake_word_deleted")
+            if user_input.get("person") and user_input.get("satellite"):
+                self._person = user_input["person"]
+                self._satellite = user_input["satellite"]
+                return await self.async_step_wake_word_record()
+            errors["base"] = "wake_word_choose"
+        try:
+            summary = await brain.request("GET", f"/wakeword/samples?word={wakeword.WORD}")
+        except brain_link.BrainError:
+            return self.async_abort(reason="brain_unreachable")
+        names = {s.entity_id.replace(".", "_"): s.name for s in self.hass.states.async_all("person")}
+        return self.async_show_form(
+            step_id="wake_word",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional("person"): EntitySelector(EntitySelectorConfig(domain="person")),
+                    vol.Optional("satellite"): EntitySelector(EntitySelectorConfig(domain="assist_satellite")),
+                    vol.Required("delete", default=False): BooleanSelector(),
+                }
+            ),
+            description_placeholders={
+                "recorded": wakeword.describe(summary, names),
+                "folder": str(summary.get("folder", "")),
+                "reject": ", ".join(wakeword.REJECT),
+            },
+            errors=errors,
+        )
+
+    async def async_step_wake_word_record(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._record_task is None:
+            self._record_task = self.hass.async_create_task(
+                wakeword.async_record(self.hass, self._satellite, self._person)
+            )
+        if not self._record_task.done():
+            return self.async_show_progress(
+                step_id="wake_word_record", progress_action="wake_word", progress_task=self._record_task
+            )
+        return self.async_show_progress_done(next_step_id="wake_word_done")
+
+    async def async_step_wake_word_done(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        task, self._record_task = self._record_task, None
+        recording = task.result() if task else wakeword.Recording(self._person)
+        state = self.hass.states.get(self._person)
+        placeholders = {
+            "name": state.name if state else self._person,
+            "positive": str(recording.done[wakeword.POSITIVE]),
+            "negative": str(recording.done[wakeword.NEGATIVE]),
+        }
+        if recording.done[wakeword.POSITIVE] < wakeword.ENOUGH:
+            return self.async_abort(reason="wake_word_too_few", description_placeholders=placeholders)
+        return self.async_abort(reason="wake_word_recorded", description_placeholders=placeholders)
 
     # ------------------------------------------------------------ Satellite1 role
 
