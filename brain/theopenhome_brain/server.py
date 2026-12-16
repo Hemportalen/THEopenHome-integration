@@ -8,6 +8,12 @@
     POST /feedback     {"id": ..., "answer": "accept" | "dismiss"}
     GET  /habits       the habits in words
 
+    POST /voice/enroll?person=<id>   a phrase read aloud (16 kHz 16-bit mono PCM as the body)
+    POST /voice/identify             who said this (same audio) -> {"person", "score", "utterance"}
+    POST /voice/correct              {"utterance": ..., "person": ...}: it was someone else
+    GET  /voice/profiles             the people with a voice profile
+    DELETE /voice/profiles[/<id>]    forget one person, or everyone (a new owner)
+
 Every request carries "Authorization: Bearer <token>".
 """
 
@@ -27,9 +33,11 @@ from . import __version__
 from .engine import Brain
 from .store import Store
 from .suggest import ollama_request, parse_ollama
+from .voice import Voices, speechbrain_embedder
 
 _LOGGER = logging.getLogger(__name__)
 BRAIN = web.AppKey("brain", Brain)
+VOICES = web.AppKey("voices", Voices)
 HABITS_AT = (3, 30)  # count the habits every night at 03:30
 
 
@@ -85,6 +93,42 @@ async def _habits(request: web.Request) -> web.Response:
     return web.json_response({"habits": request.app[BRAIN].describe_habits()})
 
 
+async def _enroll(request: web.Request) -> web.Response:
+    person = request.query.get("person", "").strip()
+    if not person:
+        raise web.HTTPBadRequest(text="person is missing")
+    try:
+        count = await asyncio.to_thread(request.app[VOICES].enroll, person, await request.read())
+    except ValueError as err:
+        return web.json_response({"ok": False, "error": str(err)})
+    except ImportError as err:
+        raise web.HTTPServiceUnavailable(text=f"voice_unavailable: {err}") from err
+    return web.json_response({"ok": True, "samples": count})
+
+
+async def _identify(request: web.Request) -> web.Response:
+    try:
+        match = await asyncio.to_thread(request.app[VOICES].identify, await request.read())
+    except ImportError as err:
+        raise web.HTTPServiceUnavailable(text=f"voice_unavailable: {err}") from err
+    return web.json_response({"person": match.person, "score": match.score, "utterance": match.utterance})
+
+
+async def _correct(request: web.Request) -> web.Response:
+    data = await request.json()
+    ok = request.app[VOICES].correct(data.get("utterance"), str(data.get("person", "")))
+    return web.json_response({"ok": ok})
+
+
+async def _profiles(request: web.Request) -> web.Response:
+    return web.json_response({"profiles": request.app[VOICES].summary()})
+
+
+async def _forget(request: web.Request) -> web.Response:
+    request.app[VOICES].forget(request.match_info.get("person"))
+    return web.json_response({"ok": True})
+
+
 async def _nightly(app: web.Application) -> None:
     """Count the habits once a night."""
     brain = app[BRAIN]
@@ -100,10 +144,11 @@ async def _nightly(app: web.Application) -> None:
                 _LOGGER.exception("Could not count the habits")
 
 
-def make_app(brain: Brain, token: str) -> web.Application:
-    app = web.Application(middlewares=[_auth])
+def make_app(brain: Brain, token: str, voices: Voices | None = None) -> web.Application:
+    app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
     app["token"] = token
     app[BRAIN] = brain
+    app[VOICES] = voices or Voices(brain.store, _lazy(speechbrain_embedder))
     app.add_routes(
         [
             web.get("/health", _health),
@@ -113,6 +158,12 @@ def make_app(brain: Brain, token: str) -> web.Application:
             web.get("/suggestion", _suggestion),
             web.post("/feedback", _feedback),
             web.get("/habits", _habits),
+            web.post("/voice/enroll", _enroll),
+            web.post("/voice/identify", _identify),
+            web.post("/voice/correct", _correct),
+            web.get("/voice/profiles", _profiles),
+            web.delete("/voice/profiles", _forget),
+            web.delete("/voice/profiles/{person}", _forget),
         ]
     )
 
@@ -125,6 +176,18 @@ def make_app(brain: Brain, token: str) -> web.Application:
 
     app.cleanup_ctx.append(background)
     return app
+
+
+def _lazy(make):
+    """The voice model is loaded the first time it is needed, so the brain starts quickly without it."""
+    loaded: list = []
+
+    def embed(pcm: bytes) -> list[float]:
+        if not loaded:
+            loaded.append(make())
+        return loaded[0](pcm)
+
+    return embed
 
 
 def ollama(url: str, model: str):

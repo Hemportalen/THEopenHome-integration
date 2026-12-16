@@ -164,7 +164,8 @@
           "suggestions": "Suggestions on the panels",
           "speak_suggestions": "Say new suggestions in rooms where someone is",
           "quiet_start": "Quiet from (hour)",
-          "quiet_end": "Quiet until (hour)"
+          "quiet_end": "Quiet until (hour)",
+          "stt": "Speech-to-text for the words"
         },
         "data_description": {
           "agent": "For example an Ollama conversation agent with the AI tool Device control.",
@@ -172,7 +173,8 @@
           "brain_url": "For example http://192.168.1.20:8765. Empty: no suggestions.",
           "brain_token": "Leave empty to keep the token you entered before.",
           "speak_suggestions": "Played on the room's ceiling speakers. Off: suggestions are only shown on the panels.",
-          "quiet_start": "No new suggestions between these hours."
+          "quiet_start": "No new suggestions between these hours.",
+          "stt": "The speech-to-text THEopenHome passes the audio on to, for example Whisper. Choose THEopenHome as the speech-to-text of the Satellite1s' assistant to know who is speaking."
         }
       },
       "role": {
@@ -199,7 +201,9 @@
           "assistant": "Assistant (the house AI)",
           "role": "Role (who is in the room and how the assistant talks)",
           "reply": "Answers (where the assistant speaks)",
-          "satellite1": "Voice (wake word, sensitivity, assistant)"
+          "satellite1": "Voice (wake word, sensitivity, assistant)",
+          "people": "People (who is speaking, and their role)",
+          "new_owner": "New owner (forget every voice)"
         }
       },
       "reply": {
@@ -212,12 +216,39 @@
         "data_description": {
           "speaker": "Only for \"A speaker I choose\"."
         }
+      },
+      "people": {
+        "title": "People",
+        "description": "A person recognised by their voice gets their own role, wherever they are in the house. Learn a voice from the notice under Settings → Repairs.",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "person_role": {
+        "title": "Role for {name}",
+        "description": "How the assistant talks to {name}, in every room. It applies straight away. The roles are instructions to the AI, not a lock; turning off home control is a real limit.",
+        "data": {
+          "child": "A child",
+          "age": "Age",
+          "roles": "Roles",
+          "instructions": "Own instructions",
+          "control": "May control the house"
+        }
+      },
+      "new_owner": {
+        "title": "New owner",
+        "description": "Forgets every voice profile on the Mac Studio and every person's role. Do this when the house gets new owners. It cannot be undone.",
+        "data": {
+          "confirm": "Yes, forget every voice"
+        }
       }
     },
     "abort": {
       "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
-      "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome."
+      "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome.",
+      "nothing_changed": "Nothing was changed.",
+      "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten."
     },
     "error": {
       "speaker_missing": "Choose a speaker.",
@@ -354,6 +385,33 @@
           }
         }
       }
+    },
+    "voice_enroll": {
+      "title": "Learn {name}'s voice",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Learn {name}'s voice",
+            "description": "{name} stands by a Satellite1 and reads each phrase aloud when it is asked for, about 3 minutes. The Satellite1's assistant must use THEopenHome as its speech-to-text.\n\n{phrases}",
+            "data": {
+              "satellite": "Satellite1"
+            }
+          },
+          "record": {
+            "title": "Learn {name}'s voice",
+            "description": "Ask {name} to read each phrase aloud when the Satellite1 says it.\n\n{phrases}"
+          },
+          "finish": {
+            "title": "Learn {name}'s voice"
+          }
+        },
+        "progress": {
+          "record": "Ask {name} to read each phrase aloud when the Satellite1 says it.\n\n{phrases}"
+        },
+        "abort": {
+          "too_few": "Only {count} phrases were heard. Check that the Satellite1's assistant uses THEopenHome as its speech-to-text, and try again."
+        }
+      }
     }
   },
   "entity": {
@@ -368,6 +426,11 @@
       },
       "suggestion_dismiss": {
         "name": "Suggestion: Not now"
+      }
+    },
+    "stt": {
+      "speech_to_text": {
+        "name": "Speech-to-text with voice recognition"
       }
     }
   },

@@ -7,6 +7,7 @@ Runs on the Mac Studio next to Ollama, so Home Assistant stays light. Home Assis
 | Forwarding state changes (batched every 30 s) | Home Assistant (THEopenHome integration) |
 | History, habits, deviations, the suggestion, the answers | The brain, on the Mac |
 | Writing the suggestion | Ollama, on the Mac |
+| Who is speaking (voice profiles) | The brain, on the Mac |
 | Checking and carrying out "Do it", creating automations | Home Assistant |
 
 ## Install
@@ -30,6 +31,10 @@ Logs: `~/Library/Logs/theopenhome-brain.log`. The history is kept for four weeks
 3. **The AI** (at most every 15 minutes, only when something changed): gets the habits, the deviations, the state of the house and the answers to earlier suggestions, and writes one suggestion or none.
 4. **One at a time:** the suggestion stays until it is answered, done or two hours old. "Not now" keeps it away for a day, or a week after the third time in two weeks.
 5. **Automations:** said yes to three times in three weeks at about the same time, it becomes a suggestion to do it by itself.
+
+## Who is speaking
+
+`/voice/*` keeps one voice profile per person: the average of their voice prints (ECAPA-TDNN from SpeechBrain, on the Mac's GPU). The install script installs it (`theopenhome-brain[voice]`); the model is downloaded the first time a voice is learned. A match needs a similarity of 0.45 and must be 0.08 closer than the next person; from 0.6 the question is added to the profile. No audio is kept.
 
 ## Development
 

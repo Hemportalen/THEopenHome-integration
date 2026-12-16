@@ -47,6 +47,11 @@ CONF_QUIET_END = "quiet_end"
 BRAIN_OPTIONS = (CONF_BRAIN_URL, CONF_BRAIN_TOKEN, CONF_SUGGESTIONS, CONF_SPEAK_SUGGESTIONS, CONF_QUIET_START, CONF_QUIET_END)
 SERVICE_ANSWER = "suggestion_answer"
 
+# Who is speaking (options of the house entry).
+CONF_STT = "stt"  # the speech-to-text THEopenHome passes the audio on to (Whisper)
+CONF_PEOPLE = "people"  # {person entity ID: role}
+ISSUE_ENROLL = "voice_enroll"  # + "_" + person object ID
+
 PAYLOAD_DIR = Path(__file__).parent / "payload"
 
 # core is always installed: every other package builds on it.

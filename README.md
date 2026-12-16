@@ -137,6 +137,19 @@ The work is done on the Mac Studio, next to Ollama, by THEopenHome's **brain** (
 - **Safe actions only:** Home Assistant checks every action again: only entities exposed to the assistant, and never unlocking, disarming or opening.
 - `sensor.theopenhome_assistant_suggestion` holds the suggestion; the buttons and the action `theopenhome.suggestion_answer` answer it.
 
+## Who is speaking
+
+Each person in the house gets a voice profile, so the assistant knows who is asking and uses that person's own role in every room. It runs on the Mac Studio too (an ECAPA-TDNN model in the brain); no recordings are kept, only voice prints.
+
+1. **THEopenHome → Configure → Assistant:** choose the speech-to-text for the words (Whisper). In **Settings → Voice assistants**, choose **THEopenHome** as the speech-to-text of the Satellite1s' assistant.
+2. **Settings → Repairs** shows *Learn Lisa's voice* for every person without a profile. Lisa stands by a Satellite1 and reads 15 phrases aloud when it asks for them (about 3 minutes).
+3. **Configure → People:** each person's role (child, age, homework help, bedtime, own instructions, may control the house). When the voice is not recognised, the Satellite1's role is used.
+
+- **Better with time:** a question recognised with confidence is added to the profile, the newest weighing most.
+- **"It wasn't Lisa, it was Erik"** (*"Det var inte Lisa, det var Erik"*) moves the last question to Erik.
+- **New owner:** **Configure → New owner** forgets every voice and every person's role.
+- Recognising a voice is not a login: it chooses the role, and never unlocks anything. Short commands are harder; it works best from about two seconds of speech.
+
 ## Things to know
 
 - The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.

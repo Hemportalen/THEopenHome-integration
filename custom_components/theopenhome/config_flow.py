@@ -48,6 +48,7 @@ from .const import (
     CONF_MAC,
     CONF_MODULES,
     CONF_NAME,
+    CONF_PEOPLE,
     CONF_PORT,
     CONF_QUIET_END,
     CONF_QUIET_START,
@@ -55,6 +56,7 @@ from .const import (
     CONF_SLOTS,
     CONF_SPEAK_SUGGESTIONS,
     CONF_SPEAKER,
+    CONF_STT,
     CONF_SUGGESTIONS,
     DEFAULT_MODULES,
     DOMAIN,
@@ -69,6 +71,8 @@ from .const import (
     TITLE,
 )
 from . import brain_link, roles, satellite1, speakers
+
+CONF_PERSON_ENTITY = "person"
 from .devices import (
     DEVICE_TYPES,
     ESPHOME_PORT,
@@ -448,6 +452,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         self._controller: str | None = None
         self._slot: int | None = None
         self._draft: dict[str, Any] = {}
+        self._person: str = ""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         kind = entry_kind(self.config_entry)
@@ -456,7 +461,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if kind == KIND_SATELLITE1:
             options = ["role", "reply", "satellite1"]
         else:
-            options = ["modules", "assistant"]
+            options = ["modules", "assistant", "people", "new_owner"]
         return self.async_show_menu(
             step_id="init", menu_options=options, description_placeholders={"name": self.config_entry.title}
         )
@@ -487,6 +492,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
                         CONF_SPEAK_SUGGESTIONS: user_input.get(CONF_SPEAK_SUGGESTIONS, False),
                         CONF_QUIET_START: int(user_input.get(CONF_QUIET_START, 23)),
                         CONF_QUIET_END: int(user_input.get(CONF_QUIET_END, 6)),
+                        CONF_STT: user_input.get(CONF_STT),
                     }
                 )
                 if url:
@@ -501,6 +507,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
                 {
                     vol.Optional(CONF_AGENT, description=_suggest(options.get(CONF_AGENT))): agents,
                     vol.Optional(CONF_AGENT_NO_CONTROL, description=_suggest(options.get(CONF_AGENT_NO_CONTROL))): agents,
+                    vol.Optional(CONF_STT, description=_suggest(options.get(CONF_STT))): _entity(("stt",)),
                     vol.Optional(CONF_BRAIN_URL, description=_suggest(options.get(CONF_BRAIN_URL))): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.URL)
                     ),
@@ -512,6 +519,67 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
                 }
             ),
             errors=errors,
+        )
+
+    # ------------------------------------------------------------ People (who is speaking)
+
+    async def async_step_people(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose a person, then their role. It follows them wherever they speak."""
+        if user_input is not None:
+            self._person = user_input[CONF_PERSON_ENTITY]
+            return await self.async_step_person_role()
+        return self.async_show_form(
+            step_id="people",
+            data_schema=vol.Schema({vol.Required(CONF_PERSON_ENTITY): _entity(("person",))}),
+        )
+
+    async def async_step_person_role(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        people = dict(self.config_entry.options.get(CONF_PEOPLE) or {})
+        current = {**roles.DEFAULT_ROLE, **people.get(self._person, {})}
+        state = self.hass.states.get(self._person)
+        name = state.name if state else self._person
+        if user_input is not None:
+            people[self._person] = {
+                roles.CONF_CHILD: user_input.get(roles.CONF_CHILD, False),
+                roles.CONF_AGE: user_input.get(roles.CONF_AGE),
+                roles.CONF_ROLES: [r for r in roles.ROLES if r in user_input.get(roles.CONF_ROLES, [])],
+                roles.CONF_INSTRUCTIONS: (user_input.get(roles.CONF_INSTRUCTIONS) or "").strip(),
+                roles.CONF_CONTROL: user_input.get(roles.CONF_CONTROL, True),
+            }
+            return self.async_create_entry(data={**self.config_entry.options, CONF_PEOPLE: people})
+        schema = vol.Schema(
+            {
+                vol.Required(roles.CONF_CHILD, default=current[roles.CONF_CHILD]): BooleanSelector(),
+                vol.Optional(roles.CONF_AGE, description=_suggest(current[roles.CONF_AGE])): NumberSelector(
+                    NumberSelectorConfig(min=2, max=18, step=1, mode=NumberSelectorMode.BOX)
+                ),
+                vol.Optional(roles.CONF_ROLES, default=current[roles.CONF_ROLES]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(roles.ROLES), multiple=True, mode=SelectSelectorMode.LIST, translation_key="role"
+                    )
+                ),
+                vol.Optional(roles.CONF_INSTRUCTIONS, description=_suggest(current[roles.CONF_INSTRUCTIONS])): TextSelector(
+                    TextSelectorConfig(multiline=True)
+                ),
+                vol.Required(roles.CONF_CONTROL, default=current[roles.CONF_CONTROL]): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(step_id="person_role", data_schema=schema, description_placeholders={"name": name})
+
+    async def async_step_new_owner(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A new owner: forget every voice profile and every person's role."""
+        if user_input is not None:
+            if not user_input.get("confirm"):
+                return self.async_abort(reason="nothing_changed")
+            brain = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {}).get("brain")
+            if brain is not None:
+                try:
+                    await brain.async_forget_voices()
+                except brain_link.BrainError:
+                    return self.async_abort(reason="brain_offline")
+            return self.async_create_entry(data={**self.config_entry.options, CONF_PEOPLE: {}})
+        return self.async_show_form(
+            step_id="new_owner", data_schema=vol.Schema({vol.Required("confirm", default=False): BooleanSelector()})
         )
 
     # ------------------------------------------------------------ Satellite1 role

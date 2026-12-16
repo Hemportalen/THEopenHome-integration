@@ -4,7 +4,8 @@
   "after_dependencies": [
     "assist_pipeline",
     "esphome",
-    "recorder"
+    "recorder",
+    "stt"
   ],
   "codeowners": [
     "@Hemportalen"
@@ -19,7 +20,7 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Hemportalen/THEopenHome-integration/issues",
   "requirements": [],
-  "version": "0.5.0",
+  "version": "0.6.0",
   "zeroconf": [
     {
       "type": "_esphomelib._tcp.local.",

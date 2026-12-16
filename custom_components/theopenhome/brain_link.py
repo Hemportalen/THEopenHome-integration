@@ -27,6 +27,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
@@ -40,6 +41,7 @@ from .const import (
     CONF_SPEAK_SUGGESTIONS,
     CONF_SUGGESTIONS,
     DOMAIN,
+    ISSUE_ENROLL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -177,6 +179,22 @@ class BrainLink:
         self._set_online(True)
         return data
 
+    async def request_bytes(self, method: str, path: str, body: bytes) -> dict[str, Any]:
+        """Send audio (16 kHz 16-bit mono PCM) to the brain."""
+        session = async_get_clientsession(self.hass)
+        try:
+            async with session.request(
+                method,
+                f"{self.url}{path}",
+                data=body,
+                headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/octet-stream"},
+                timeout=TIMEOUT,
+            ) as response:
+                response.raise_for_status()
+                return await response.json()
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise BrainError(f"The brain on {self.url} does not answer: {err}") from err
+
     def _set_online(self, online: bool) -> None:
         if online != self.online:
             self.online = online
@@ -189,6 +207,7 @@ class BrainLink:
         self._unsubs.append(async_track_time_interval(self.hass, self._send_events, SEND_EVERY))
         self._unsubs.append(async_track_time_interval(self.hass, self._ask, ASK_EVERY))
         self._unsubs.append(async_track_time_interval(self.hass, self._send_house, HOUSE_EVERY))
+        self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated))
         self.entry.async_create_background_task(self.hass, self._first_contact(), "theopenhome brain")
 
     def async_stop(self) -> None:
@@ -205,9 +224,51 @@ class BrainLink:
         except BrainError as err:
             _LOGGER.warning("%s", err)
             return
+        await self.update_voice_issues()
         if float(health.get("days", 0)) < 7:
             self._history_task = self.entry.async_create_background_task(self.hass, self._send_history(), "theopenhome history")
         await self._ask()
+
+    # -------------------------------------------------------------- voices
+
+    @callback
+    def _registry_updated(self, event: Event) -> None:
+        """A new person: ask for their voice."""
+        if event.data.get("action") in ("create", "remove") and str(event.data.get("entity_id", "")).startswith("person."):
+            self.entry.async_create_background_task(self.hass, self.update_voice_issues(), "theopenhome voices")
+
+    async def update_voice_issues(self) -> None:
+        """A notice for every person whose voice the brain does not know yet."""
+        try:
+            data = await self.request("GET", "/voice/profiles")
+        except BrainError:
+            return
+        known = {p["person"] for p in data.get("profiles", [])}
+        people = {s.entity_id: s.name for s in self.hass.states.async_all("person")}
+        registry = ir.async_get(self.hass)
+        for issue_id, issue in list(registry.issues.items()):
+            if issue_id[0] == DOMAIN and issue_id[1].startswith(f"{ISSUE_ENROLL}_"):
+                person = f"person.{issue_id[1].removeprefix(f'{ISSUE_ENROLL}_')}"
+                if person not in people or person in known:
+                    ir.async_delete_issue(self.hass, DOMAIN, issue_id[1])
+        for person, name in people.items():
+            if person in known:
+                continue
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                f"{ISSUE_ENROLL}_{person.split('.', 1)[1]}",
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_ENROLL,
+                translation_placeholders={"name": name},
+                data={"person": person},
+            )
+
+    async def async_forget_voices(self) -> None:
+        """A new owner: forget every voice."""
+        await self.request("DELETE", "/voice/profiles")
+        await self.update_voice_issues()
 
     # -------------------------------------------------------------- the house
 

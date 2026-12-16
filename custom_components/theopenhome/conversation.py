@@ -27,9 +27,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import speakers
+from . import speakers, voice_id
+from .brain_link import BrainError
 from .const import CONF_AGENT, CONF_AGENT_NO_CONTROL, CONF_KIND, CONF_MAC, DOMAIN, KIND_SATELLITE1, TITLE
-from .roles import CONF_CONTROL, build_prompt, role_settings
+from .roles import CONF_CONTROL, CONF_PERSON, DEFAULT_ROLE, build_prompt, role_settings
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
@@ -103,13 +104,23 @@ class TheOpenHomeAgent(conversation.ConversationEntity):
         device = dr.async_get(self.hass).async_get(user_input.device_id) if user_input.device_id else None
         prompt = ""
         control = True
-        if sat is not None:
+        speaker = voice_id.current(self.hass)
+        person = speaker.person if speaker else None
+        if person is not None:
+            # Recognised by the voice: the person's own role, wherever they are.
+            role = {**DEFAULT_ROLE, **(voice_id.person_role(dict(self.entry.options), person) or {})}
+            role[CONF_PERSON] = voice_id.person_name(self.hass, person) or role.get(CONF_PERSON, "")
+            control = bool(role.get(CONF_CONTROL, True))
+            prompt = build_prompt(role, user_input.language, self._room(user_input.device_id), known=True)
+        elif sat is not None:
             role = role_settings(dict(sat.options))
             control = bool(role.get(CONF_CONTROL, True))
             prompt = build_prompt(role, user_input.language, self._room(user_input.device_id))
         result: conversation.ConversationResult | None = None
+        if (right := voice_id.correction(self.hass, user_input.text, user_input.language or "")) is not None:
+            result = await self._correct(user_input, chat_log, speaker, right)
         in_room = False
-        if control:
+        if result is None and control:
             # Simple commands ("turn on the light") are answered here at once, as
             # Home Assistant's own assistant would, so the AI is not asked.
             local = await conversation.async_handle_intents(
@@ -142,6 +153,35 @@ class TheOpenHomeAgent(conversation.ConversationEntity):
         if sat is not None and device is not None:
             await self._answer_in_room(sat, device, result, user_input.language, quiet=in_room)
         return result
+
+    async def _correct(
+        self,
+        user_input: conversation.ConversationInput,
+        chat_log: conversation.ChatLog,
+        speaker: voice_id.Speaker | None,
+        person: str,
+    ) -> conversation.ConversationResult:
+        """'Det var inte Lisa, det var Erik': the last question was Erik's."""
+        sv = (user_input.language or "").startswith("sv")
+        name = voice_id.person_name(self.hass, person) or person
+        brain = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("brain")
+        ok = False
+        if brain is not None:
+            try:
+                answer = await brain.request("POST", "/voice/correct", {"utterance": speaker.utterance if speaker else None, "person": person})
+                ok = bool(answer.get("ok"))
+            except BrainError:
+                ok = False
+        if ok:
+            text = f"Okej, det var {name}. Jag kommer ihåg det." if sv else f"OK, that was {name}. I will remember."
+        else:
+            text = f"Jag känner inte igen {name}s röst än." if sv else f"I don't know {name}'s voice yet."
+        response = intent.IntentResponse(language=user_input.language)
+        response.async_set_speech(text)
+        chat_log.async_add_assistant_content_without_tools(
+            conversation.AssistantContent(agent_id=self.entity_id, content=text)
+        )
+        return conversation.ConversationResult(response=response, conversation_id=chat_log.conversation_id)
 
     async def _answer_in_room(
         self,

@@ -16,7 +16,7 @@ MODEL="${1:-qwen3:14b}"
 mkdir -p "$HOME_DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 python3 -m venv "$VENV"
 "$VENV/bin/pip" install --quiet --upgrade pip
-"$VENV/bin/pip" install --quiet "$HERE"
+"$VENV/bin/pip" install --quiet "$HERE[voice]"
 
 TOKEN_FILE="$HOME_DIR/token"
 if [ ! -s "$TOKEN_FILE" ]; then

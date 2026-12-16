@@ -56,7 +56,7 @@ from .devices import async_apply_name_and_area, async_link_device, device_for_ma
 from .wallswitch import CONF_WALLSWITCH, WallSwitchManager, legacy_settings
 
 DATA_MANAGER = "wallswitch_manager"
-HOUSE_PLATFORMS = [Platform.BUTTON, Platform.CONVERSATION, Platform.SENSOR]
+HOUSE_PLATFORMS = [Platform.BUTTON, Platform.CONVERSATION, Platform.SENSOR, Platform.STT]
 DATA_USERS = "manager_users"
 
 _LOGGER = logging.getLogger(__name__)

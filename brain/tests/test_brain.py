@@ -189,3 +189,59 @@ async def test_service(client) -> None:
     assert health["ok"] and health["days"] > 20
     assert (await (await client.get("/suggestion", headers=auth)).json()) == {"suggestion": None}
     assert (await (await client.post("/feedback", json={"id": "x", "answer": "accept"}, headers=auth)).json()) == {"ok": False}
+
+
+# ------------------------------------------------------------------ voices
+
+from theopenhome_brain.voice import Voices  # noqa: E402
+
+
+def fake_embed(pcm: bytes) -> list[float]:
+    """A 'voice print' that is the first byte: same speaker, same first byte."""
+    first = pcm[0]
+    return [1.0 if i == first % 8 else 0.05 for i in range(8)]
+
+
+def speech(speaker: int, seconds: float = 2.0) -> bytes:
+    return bytes([speaker]) * int(16000 * 2 * seconds)
+
+
+def test_voices(tmp_path) -> None:
+    voices = Voices(Store(tmp_path / "brain.db"), fake_embed)
+    for _ in range(3):
+        voices.enroll("person.lisa", speech(1))
+        voices.enroll("person.erik", speech(2))
+    with pytest.raises(ValueError):
+        voices.enroll("person.lisa", speech(1, 0.5))
+    match = voices.identify(speech(1), now=1000)
+    assert match.person == "person.lisa" and match.score > 0.9
+    assert voices.identify(speech(5), now=1001).person is None  # nobody we know
+    assert voices.identify(speech(2, 0.4), now=1002).person is None  # too short
+    # Lisa's print moves to Erik when corrected.
+    before = voices.profiles()["person.erik"]["count"]
+    assert voices.correct(match.utterance, "person.erik")
+    assert voices.profiles()["person.erik"]["count"] == before + 1
+    assert [p["person"] for p in voices.summary()] == ["person.erik", "person.lisa"]
+    voices.forget("person.erik")
+    assert [p["person"] for p in voices.summary()] == ["person.lisa"]
+    voices.forget()
+    assert voices.summary() == []
+
+
+async def test_voice_service(aiohttp_client, tmp_path) -> None:
+    store = Store(tmp_path / "brain.db")
+    brain = Brain(store, FakeAI({"suggest": False}))
+    client = await aiohttp_client(make_app(brain, "hemligt", Voices(store, fake_embed)))
+    auth = {"Authorization": "Bearer hemligt"}
+    for _ in range(2):
+        response = await client.post("/voice/enroll?person=person.lisa", data=speech(1), headers=auth)
+    assert (await response.json()) == {"ok": True, "samples": 2}
+    await client.post("/voice/enroll?person=person.erik", data=speech(2), headers=auth)
+    found = await (await client.post("/voice/identify", data=speech(1), headers=auth)).json()
+    assert found["person"] == "person.lisa"
+    fixed = await (await client.post("/voice/correct", json={"utterance": found["utterance"], "person": "person.erik"}, headers=auth)).json()
+    assert fixed == {"ok": True}
+    profiles = await (await client.get("/voice/profiles", headers=auth)).json()
+    assert [p["person"] for p in profiles["profiles"]] == ["person.erik", "person.lisa"]
+    await client.delete("/voice/profiles", headers=auth)
+    assert (await (await client.get("/voice/profiles", headers=auth)).json()) == {"profiles": []}

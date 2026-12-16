@@ -164,7 +164,8 @@
           "suggestions": "Förslag på panelerna",
           "speak_suggestions": "Säg nya förslag i rum där någon är",
           "quiet_start": "Tyst från (timme)",
-          "quiet_end": "Tyst till (timme)"
+          "quiet_end": "Tyst till (timme)",
+          "stt": "Tal till text för orden"
         },
         "data_description": {
           "agent": "Till exempel en Ollama-konversationsagent med AI-verktyget Enhetsstyrning.",
@@ -172,7 +173,8 @@
           "brain_url": "Till exempel http://192.168.1.20:8765. Tomt: inga förslag.",
           "brain_token": "Lämna tomt för att behålla token du angav tidigare.",
           "speak_suggestions": "Spelas i rummets takhögtalare. Av: förslagen visas bara på panelerna.",
-          "quiet_start": "Inga nya förslag mellan dessa timmar."
+          "quiet_start": "Inga nya förslag mellan dessa timmar.",
+          "stt": "Tal till text som THEopenHome skickar ljudet vidare till, till exempel Whisper. Välj THEopenHome som tal till text i Satellite1-assistenten för att veta vem som pratar."
         }
       },
       "role": {
@@ -199,7 +201,9 @@
           "assistant": "Assistent (husets AI)",
           "role": "Roll (vem som är i rummet och hur assistenten pratar)",
           "reply": "Svar (var assistenten pratar)",
-          "satellite1": "Röst (wakeword, känslighet, assistent)"
+          "satellite1": "Röst (wakeword, känslighet, assistent)",
+          "people": "Personer (vem som pratar, och deras roll)",
+          "new_owner": "Ny ägare (glöm alla röster)"
         }
       },
       "reply": {
@@ -212,12 +216,39 @@
         "data_description": {
           "speaker": "Bara för \"En högtalare jag väljer\"."
         }
+      },
+      "people": {
+        "title": "Personer",
+        "description": "En person som känns igen på rösten får sin egen roll, var i huset hen än är. Lär in en röst från notisen under Inställningar → Reparationer.",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "person_role": {
+        "title": "Roll för {name}",
+        "description": "Hur assistenten pratar med {name}, i alla rum. Det gäller direkt. Rollerna är instruktioner till AI:n, inget lås; att stänga av hemstyrning är en riktig gräns.",
+        "data": {
+          "child": "Ett barn",
+          "age": "Ålder",
+          "roles": "Roller",
+          "instructions": "Egna instruktioner",
+          "control": "Får styra huset"
+        }
+      },
+      "new_owner": {
+        "title": "Ny ägare",
+        "description": "Glömmer alla röstprofiler på Mac Studio och alla personers roller. Gör detta när huset får nya ägare. Det går inte att ångra.",
+        "data": {
+          "confirm": "Ja, glöm alla röster"
+        }
       }
     },
     "abort": {
       "no_wallswitch": "THEwallSwitch är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
       "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress.",
-      "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome."
+      "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
+      "nothing_changed": "Inget ändrades.",
+      "brain_offline": "Hjärnan på Mac Studio svarar inte, så inget glömdes."
     },
     "error": {
       "speaker_missing": "Välj en högtalare.",
@@ -354,6 +385,33 @@
           }
         }
       }
+    },
+    "voice_enroll": {
+      "title": "Lär in {name}s röst",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Lär in {name}s röst",
+            "description": "{name} ställer sig vid en Satellite1 och läser varje fras högt när den ber om det, ungefär 3 minuter. Satellite1-assistenten måste använda THEopenHome som tal till text.\n\n{phrases}",
+            "data": {
+              "satellite": "Satellite1"
+            }
+          },
+          "record": {
+            "title": "Lär in {name}s röst",
+            "description": "Be {name} läsa varje fras högt när Satellite1 säger den.\n\n{phrases}"
+          },
+          "finish": {
+            "title": "Lär in {name}s röst"
+          }
+        },
+        "progress": {
+          "record": "Be {name} läsa varje fras högt när Satellite1 säger den.\n\n{phrases}"
+        },
+        "abort": {
+          "too_few": "Bara {count} fraser hördes. Kontrollera att Satellite1-assistenten använder THEopenHome som tal till text, och försök igen."
+        }
+      }
     }
   },
   "entity": {
@@ -368,6 +426,11 @@
       },
       "suggestion_dismiss": {
         "name": "Förslag: Inte nu"
+      }
+    },
+    "stt": {
+      "speech_to_text": {
+        "name": "Tal till text med röstigenkänning"
       }
     }
   },

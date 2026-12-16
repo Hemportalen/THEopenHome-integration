@@ -34,6 +34,9 @@ def brain(aioclient_mock: AiohttpClientMocker, suggestion: dict | None = SUGGEST
     aioclient_mock.get(f"{URL}/suggestion", json={"suggestion": suggestion})
     aioclient_mock.post(f"{URL}/events", json={"ok": True})
     aioclient_mock.post(f"{URL}/feedback", json={"ok": True})
+    aioclient_mock.get(f"{URL}/voice/profiles", json={"profiles": [{"person": "person.lisa", "samples": 15, "updated": 0}]})
+    aioclient_mock.delete(f"{URL}/voice/profiles", json={"ok": True})
+    aioclient_mock.post(f"{URL}/voice/correct", json={"ok": True})
 
 
 async def _setup(hass: HomeAssistant, options: dict | None = None) -> MockConfigEntry:
@@ -170,3 +173,163 @@ async def test_the_old_template_sensor_makes_room(hass: HomeAssistant, aioclient
     entry = er.async_get(hass).async_get("sensor.theopenhome_assistant_suggestion")
     assert entry.platform == DOMAIN
     assert _sensor(hass).state == SUGGESTION["text"]
+
+
+# ------------------------------------------------------------------ who is speaking
+
+
+async def test_enroll_notice_for_unknown_voices(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
+    hass.states.async_set("person.erik", "home", {"friendly_name": "Erik"})
+    brain(aioclient_mock)
+    await _setup(hass)
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, "voice_enroll_erik") is not None
+    assert issues.async_get_issue(DOMAIN, "voice_enroll_lisa") is None  # the brain knows Lisa
+
+
+async def test_speech_to_text_asks_who_it_is(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from homeassistant.components import stt
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.theopenhome import voice_id
+
+    brain(aioclient_mock, None)
+    aioclient_mock.post(f"{URL}/voice/identify", json={"person": "person.lisa", "score": 0.71, "utterance": "1.0"})
+    entry = await _setup(hass, {**OPTIONS, "stt": "stt.whisper"})
+    inner = MagicMock()
+    inner.supported_languages = ["sv"]
+
+    async def whisper(metadata, stream):
+        async for _chunk in stream:
+            pass
+        return stt.SpeechResult("vad är sju gånger åtta", stt.SpeechResultState.SUCCESS)
+
+    inner.internal_async_process_audio_stream = AsyncMock(side_effect=whisper)
+    entity_id = er.async_get(hass).async_get_entity_id("stt", DOMAIN, f"{entry.entry_id}-stt")
+    entity = hass.data["stt"].get_entity(entity_id)
+
+    async def audio():
+        for _ in range(10):
+            yield b"\x01\x00" * 3200
+
+    metadata = stt.SpeechMetadata(
+        language="sv",
+        format=stt.AudioFormats.WAV,
+        codec=stt.AudioCodecs.PCM,
+        bit_rate=stt.AudioBitRates.BITRATE_16,
+        sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
+        channel=stt.AudioChannels.CHANNEL_MONO,
+    )
+    with patch("custom_components.theopenhome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
+        result = await entity.async_process_audio_stream(metadata, audio())
+    assert result.text == "vad är sju gånger åtta"
+    sent = [c for c in aioclient_mock.mock_calls if str(c[1]).endswith("/voice/identify")]
+    assert len(sent[0][2]) == 64000  # the audio, as heard
+    assert voice_id.current(hass).person == "person.lisa"
+
+
+async def test_the_person_s_own_role(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    import time
+    from unittest.mock import AsyncMock, patch
+
+    from homeassistant.components import conversation
+    from homeassistant.core import Context
+    from homeassistant.helpers import intent
+
+    from custom_components.theopenhome import voice_id
+
+    hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
+    hass.states.async_set("person.erik", "home", {"friendly_name": "Erik"})
+    brain(aioclient_mock, None)
+    entry = await _setup(
+        hass,
+        {
+            **OPTIONS,
+            "agent": "conversation.ollama",
+            "agent_no_control": "conversation.chat",
+            "people": {"person.lisa": {"child": True, "age": 9, "roles": ["homework"], "instructions": "", "control": False}},
+        },
+    )
+    voice_id.remember(hass, voice_id.Speaker("person.lisa", 0.7, "1.0", time.time()))
+    response = intent.IntentResponse(language="sv")
+    response.async_set_speech("Vad tror du själv?")
+    converse = AsyncMock(return_value=conversation.ConversationResult(response=response))
+    with patch("custom_components.theopenhome.conversation.async_converse", converse):
+        await conversation.async_converse(hass, "Vad är sju gånger åtta?", None, Context(), language="sv", agent_id="conversation.theopenhome")
+    kwargs = converse.await_args.kwargs
+    assert kwargs["agent_id"] == "conversation.chat"  # Lisa may not control the house
+    assert "Den som pratar med dig är Lisa, ett barn på ungefär 9 år (känd på rösten)." in kwargs["extra_system_prompt"]
+    assert "Ge aldrig svaret direkt" in kwargs["extra_system_prompt"]
+
+    # "Det var inte Lisa, det var Erik."
+    result = await conversation.async_converse(
+        hass, "Det var inte Lisa, det var Erik", None, Context(), language="sv", agent_id="conversation.theopenhome"
+    )
+    assert result.response.speech["plain"]["speech"] == "Okej, det var Erik. Jag kommer ihåg det."
+    sent = [c[2] for c in aioclient_mock.mock_calls if str(c[1]).endswith("/voice/correct")]
+    assert sent == [{"utterance": "1.0", "person": "person.erik"}]
+    assert entry.options["people"]["person.lisa"]["control"] is False
+
+
+async def test_people_and_new_owner(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
+    brain(aioclient_mock, None)
+    entry = await _setup(hass)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "people"})
+    result = await flow.async_configure(result["flow_id"], {"person": "person.lisa"})
+    assert result["step_id"] == "person_role"
+    assert result["description_placeholders"] == {"name": "Lisa"}
+    result = await flow.async_configure(result["flow_id"], {"child": True, "age": 9, "roles": ["homework"], "control": False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["people"]["person.lisa"]["roles"] == ["homework"]
+    await hass.async_block_till_done()
+
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "new_owner"})
+    result = await flow.async_configure(result["flow_id"], {"confirm": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["people"] == {}
+    assert any(c[0] == "DELETE" and str(c[1]).endswith("/voice/profiles") for c in aioclient_mock.mock_calls)
+
+
+async def test_learning_a_voice(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from custom_components.theopenhome.repairs import EnrollRepairFlow
+
+    hass.config.language = "sv"
+    hass.states.async_set("person.erik", "home", {"friendly_name": "Erik"})
+    brain(aioclient_mock, None)
+    await _setup(hass)
+    questions: list[str] = []
+
+    async def ask(call: ServiceCall):
+        questions.append(call.data["question"])
+        enrolling = hass.data[DOMAIN]["enrolling"]  # what the speech-to-text does with the answer
+        enrolling["done"] += 1
+        return {"sentence": "ok"}
+
+    from homeassistant.core import SupportsResponse
+
+    hass.services.async_register("assist_satellite", "ask_question", ask, supports_response=SupportsResponse.ONLY)
+    flow = EnrollRepairFlow("person.erik")
+    flow.hass = hass
+    flow.handler = DOMAIN
+    flow.flow_id = "enroll"
+    result = await flow.async_step_init()
+    assert result["description_placeholders"]["name"] == "Erik"
+    assert "1. Hej huset, vad blir det för väder i morgon?" in result["description_placeholders"]["phrases"]
+    result = await flow.async_step_init({"satellite": "assist_satellite.kok"})
+    if result["type"] is FlowResultType.SHOW_PROGRESS:  # still asking
+        await flow.task
+        result = await flow.async_step_record()
+    assert result["type"] is FlowResultType.SHOW_PROGRESS_DONE
+    result = await flow.async_step_finish()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(questions) == 15 and questions[0].startswith("Säg: ")
+    assert "enrolling" not in hass.data[DOMAIN]
