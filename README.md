@@ -120,7 +120,9 @@ The Satellite1 listens; the room's ceiling speakers answer. **Configure → Answ
 
 THEopenHome's assistant reads the answer with the voice of the Satellite1's assistant (Piper) and plays it as an announcement: music is lowered and comes back afterwards. The Satellite1 gets an empty answer, so it stays quiet. When the AI asks something back (homework help does), the Satellite1 waits until the speakers are done before it listens again. A command that only changes things in the same room ("turn on the light") gets no spoken answer; you see it happen. If no speaker is found, the Satellite1 answers itself.
 
-This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off. Timers still ring on the Satellite1; they move to the ceiling speakers with THEopenHome's own Satellite1 firmware.
+This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off.
+
+**Timers** ring in the same speakers with THEopenHome's Satellite1 firmware (`theopenhome/timers.yaml`). THEopenHome says *"Timern pasta är klar"* every few seconds until it is stopped. Say "Stop" or press the Satellite1's button, as before. Without a speaker in the room, or without Home Assistant, the Satellite1 rings itself. THEopenHome puts the firmware parts in `/config/esphome/theopenhome/`, where the ESPHome Device Builder finds them. The trained "Hej huset" model goes there too.
 
 ## Suggestions from the house AI
 

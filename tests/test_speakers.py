@@ -182,3 +182,48 @@ async def test_pipeline_that_answers_first_gets_a_repair(hass: HomeAssistant) ->
     assert pipeline.prefer_local_intents is False
     assert other.prefer_local_intents is True
     assert ir.async_get(hass).async_get_issue(DOMAIN, "pipeline_prefer_local") is None
+
+
+# ------------------------------------------------------------------ timers
+
+
+async def test_timer_rings_in_the_ceiling_speakers(hass: HomeAssistant) -> None:
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    hass.config.language = "sv"
+    _sat, device_id, calls = await _setup(hass)
+    hass.bus.async_fire("esphome.theopenhome_timer", {"device_id": device_id, "state": "ringing", "name": "pasta"})
+    await hass.async_block_till_done()
+    assert calls[0].data["media_player_entity_id"] == CEILING
+    assert calls[0].data["message"] == "Timern pasta är klar."
+    async_fire_time_changed(hass, dt_util.utcnow() + __import__("datetime").timedelta(seconds=10))
+    await hass.async_block_till_done()
+    assert len(calls) == 2  # again, until it is stopped
+    hass.bus.async_fire("esphome.theopenhome_timer", {"device_id": device_id, "state": "stopped"})
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + __import__("datetime").timedelta(seconds=30))
+    await hass.async_block_till_done()
+    assert len(calls) == 2
+
+
+async def test_timer_without_a_speaker_rings_on_the_satellite(hass: HomeAssistant) -> None:
+    _sat, device_id, calls = await _setup(hass, {"reply": "satellite"})
+    esphome = next(e for e in hass.config_entries.async_entries("esphome"))
+    hass.config_entries.async_update_entry(esphome, data={"device_name": "satellite1-kitchen"})
+    rung: list[ServiceCall] = []
+
+    async def ring(call: ServiceCall) -> None:
+        rung.append(call)
+
+    hass.services.async_register("esphome", "satellite1_kitchen_theopenhome_ring_here", ring)
+    hass.bus.async_fire("esphome.theopenhome_timer", {"device_id": device_id, "state": "ringing", "name": ""})
+    await hass.async_block_till_done()
+    assert calls == [] and len(rung) == 1
+
+
+async def test_timer_message() -> None:
+    from custom_components.theopenhome.timers import message
+
+    assert message("", "sv") == "Timern är klar."
+    assert message("tvätt", "en") == "The tvätt timer is done."

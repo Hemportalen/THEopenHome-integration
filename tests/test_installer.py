@@ -116,3 +116,10 @@ def test_restore_backup(tmp_path: Path) -> None:
     result = run(tmp_path)
     restore_backup(tmp_path, result.backup)
     assert (tmp_path / "configuration.yaml").read_text() == CONF
+
+
+def test_satellite1_firmware_parts_for_esphome(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    run(tmp_path)
+    assert (tmp_path / "esphome/theopenhome/timers.yaml").exists()
+    assert (tmp_path / "esphome/theopenhome/hej-huset.yaml").exists()
