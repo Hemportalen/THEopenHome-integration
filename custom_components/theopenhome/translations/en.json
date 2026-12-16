@@ -20,6 +20,14 @@
     "step": {
       "init": {
         "title": "THEopenHome",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "modules": "Modules (packages to install)",
+          "wallswitch": "Wall Switch (knobs and toggle switches)"
+        }
+      },
+      "modules": {
+        "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
           "modules": "Modules"
@@ -27,7 +35,81 @@
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
         }
+      },
+      "wallswitch": {
+        "title": "Wall Switch",
+        "description": "Choose the Wall Switch controller.",
+        "data": {
+          "controller": "Controller"
+        }
+      },
+      "ws_slots": {
+        "title": "Wall Switch",
+        "description": "The modules the controller has found, by I2C address (DIP switch). Choose a module to set it up. A new module on the same address takes over the settings."
+      },
+      "ws_knob": {
+        "title": "THEsmartKnob {address}",
+        "description": "What the knob controls. Turning while the knob is pressed can control a second thing.",
+        "data": {
+          "name": "Name",
+          "area": "Room",
+          "category": "Category",
+          "held_category": "Pressed while turning",
+          "step": "Step per click",
+          "invert": "Reverse the direction"
+        },
+        "data_description": {
+          "category": "What turning and pressing do.",
+          "held_category": "What turning does while the knob is held down. Choose None to leave it unused.",
+          "name": "Shown as the device name in Home Assistant."
+        }
+      },
+      "ws_knob_targets": {
+        "title": "What the knob controls",
+        "data": {
+          "entity": "Entity",
+          "held_entity": "Entity when pressed while turning"
+        }
+      },
+      "ws_toggle": {
+        "title": "THEtoggleSwitches {address}",
+        "description": "Each of the two toggles gets its own category. Position: L1 and L2 always mean the same thing (for example on and off). Each flip: every flip switches, wherever the toggle points.",
+        "data": {
+          "name": "Name",
+          "area": "Room",
+          "t1_name": "Toggle 1: name",
+          "t1_category": "Toggle 1: category",
+          "t1_mode": "Toggle 1: mode",
+          "t2_name": "Toggle 2: name",
+          "t2_category": "Toggle 2: category",
+          "t2_mode": "Toggle 2: mode"
+        }
+      },
+      "ws_toggle_targets": {
+        "title": "What the toggles control",
+        "data": {
+          "t1_entity": "Toggle 1: entity",
+          "t1_entity_b": "Toggle 1: scene for L2",
+          "t1_option_l1": "Toggle 1: option for L1",
+          "t1_option_l2": "Toggle 1: option for L2",
+          "t1_brightness": "Toggle 1: brightness when turned on",
+          "t1_color_temp": "Toggle 1: colour temperature when turned on",
+          "t1_high": "Toggle 1: speed for L1",
+          "t1_normal": "Toggle 1: speed for L2",
+          "t2_entity": "Toggle 2: entity",
+          "t2_entity_b": "Toggle 2: scene for L2",
+          "t2_option_l1": "Toggle 2: option for L1",
+          "t2_option_l2": "Toggle 2: option for L2",
+          "t2_brightness": "Toggle 2: brightness when turned on",
+          "t2_color_temp": "Toggle 2: colour temperature when turned on",
+          "t2_high": "Toggle 2: speed for L1",
+          "t2_normal": "Toggle 2: speed for L2"
+        }
       }
+    },
+    "abort": {
+      "no_wallswitch": "No Wall Switch controller found. Add it in Settings → Devices & services first (it shows up as a discovered ESPHome device).",
+      "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address."
     }
   },
   "selector": {
@@ -43,6 +125,55 @@
         "media": "Media (speakers, Follow me)",
         "panels": "Wall panels",
         "assistant": "Assistant (local AI, voice)"
+      }
+    },
+    "knob_category": {
+      "options": {
+        "volume": "Volume (turn: volume, press: play/pause)",
+        "light": "Lighting (turn: brightness, press: on/off)",
+        "cover": "Curtains (turn: position, press: open/close)",
+        "temperature": "Temperature (turn: set point)",
+        "color_temp": "Colour temperature (turn: warmer/cooler, press: on/off)",
+        "fan": "Fan speed (turn: speed, press: on/off)",
+        "event": "Own automation (events only)"
+      }
+    },
+    "held_category": {
+      "options": {
+        "none": "None",
+        "volume": "Volume (turn: volume, press: play/pause)",
+        "light": "Lighting (turn: brightness, press: on/off)",
+        "cover": "Curtains (turn: position, press: open/close)",
+        "temperature": "Temperature (turn: set point)",
+        "color_temp": "Colour temperature (turn: warmer/cooler, press: on/off)",
+        "fan": "Fan speed (turn: speed, press: on/off)",
+        "event": "Own automation (events only)"
+      }
+    },
+    "step_size": {
+      "options": {
+        "fine": "Fine (1 %)",
+        "normal": "Normal (4 %)",
+        "coarse": "Coarse (10 %)"
+      }
+    },
+    "toggle_category": {
+      "options": {
+        "on_off": "On/Off (L1 on, L2 off)",
+        "light": "Lighting (L1 on with brightness, L2 off)",
+        "cover": "Curtains/blinds (L1 open, L2 close)",
+        "scene": "Scene (L1 scene A, L2 scene B)",
+        "fan": "Fan/ventilation (L1 boost, L2 normal)",
+        "garage": "Garage door/gate (L1 open, L2 close)",
+        "house_mode": "House mode (L1 and L2 pick an option)",
+        "media": "Media (L1 play, L2 pause)",
+        "event": "Own automation (events only)"
+      }
+    },
+    "toggle_mode": {
+      "options": {
+        "position": "Position (L1 and L2 fixed)",
+        "flip": "Each flip switches"
       }
     }
   },
@@ -73,6 +204,18 @@
     "restored": {
       "title": "THEopenHome: configuration.yaml restored",
       "description": "The configuration check failed after THEopenHome changed configuration.yaml, so it was restored from {backup}. Errors:\n\n{errors}"
+    },
+    "wallswitch_new_module": {
+      "title": "Wall Switch: new {module} on {address}",
+      "description": "{controller} found a {module} on address {address}. Set it up in Settings → Devices & services → THEopenHome → Configure → Wall Switch."
+    },
+    "wallswitch_missing_module": {
+      "title": "Wall Switch: {name} not found",
+      "description": "{controller} no longer finds the module on address {address} ({name}). Check the cable and the DIP switch. The settings are kept until the module is back."
+    },
+    "wallswitch_toggle_fault": {
+      "title": "Wall Switch: check the wiring of {name}",
+      "description": "Toggle {toggle} on address {address} has no contact closed, or both. Check the wires to COM, L1 and L2. The toggle switches nothing until it is fixed."
     }
   }
 }

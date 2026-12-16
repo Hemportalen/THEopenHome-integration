@@ -20,6 +20,14 @@
     "step": {
       "init": {
         "title": "THEopenHome",
+        "description": "Vad vill du ändra?",
+        "menu_options": {
+          "modules": "Moduler (paket som installeras)",
+          "wallswitch": "Wall Switch (vridknappar och toggle-brytare)"
+        }
+      },
+      "modules": {
+        "title": "THEopenHome",
         "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
         "data": {
           "modules": "Moduler"
@@ -27,7 +35,81 @@
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
         }
+      },
+      "wallswitch": {
+        "title": "Wall Switch",
+        "description": "Välj styrenhet.",
+        "data": {
+          "controller": "Styrenhet"
+        }
+      },
+      "ws_slots": {
+        "title": "Wall Switch",
+        "description": "Modulerna som styrenheten har hittat, efter I2C-adress (DIP-läge). Välj en modul för att ställa in den. En ny modul på samma adress tar över inställningarna."
+      },
+      "ws_knob": {
+        "title": "THEsmartKnob {address}",
+        "description": "Vad vridknappen styr. När du håller in knappen och vrider kan den styra något annat.",
+        "data": {
+          "name": "Namn",
+          "area": "Rum",
+          "category": "Kategori",
+          "held_category": "Intryckt medan du vrider",
+          "step": "Steg per klick",
+          "invert": "Omvänd riktning"
+        },
+        "data_description": {
+          "category": "Vad vridning och tryck gör.",
+          "held_category": "Vad vridning gör när knappen hålls intryckt. Välj Ingen om du inte vill använda det.",
+          "name": "Visas som enhetens namn i Home Assistant."
+        }
+      },
+      "ws_knob_targets": {
+        "title": "Vad vridknappen styr",
+        "data": {
+          "entity": "Entitet",
+          "held_entity": "Entitet när knappen hålls intryckt"
+        }
+      },
+      "ws_toggle": {
+        "title": "THEtoggleSwitches {address}",
+        "description": "De två brytarna får var sin kategori. Läge: L1 och L2 betyder alltid samma sak (till exempel på och av). Varje omslag: varje omslag växlar, oavsett åt vilket håll brytaren står.",
+        "data": {
+          "name": "Namn",
+          "area": "Rum",
+          "t1_name": "Brytare 1: namn",
+          "t1_category": "Brytare 1: kategori",
+          "t1_mode": "Brytare 1: läge",
+          "t2_name": "Brytare 2: namn",
+          "t2_category": "Brytare 2: kategori",
+          "t2_mode": "Brytare 2: läge"
+        }
+      },
+      "ws_toggle_targets": {
+        "title": "Vad brytarna styr",
+        "data": {
+          "t1_entity": "Brytare 1: entitet",
+          "t1_entity_b": "Brytare 1: scen för L2",
+          "t1_option_l1": "Brytare 1: alternativ för L1",
+          "t1_option_l2": "Brytare 1: alternativ för L2",
+          "t1_brightness": "Brytare 1: ljusstyrka när den tänds",
+          "t1_color_temp": "Brytare 1: färgtemperatur när den tänds",
+          "t1_high": "Brytare 1: hastighet för L1",
+          "t1_normal": "Brytare 1: hastighet för L2",
+          "t2_entity": "Brytare 2: entitet",
+          "t2_entity_b": "Brytare 2: scen för L2",
+          "t2_option_l1": "Brytare 2: alternativ för L1",
+          "t2_option_l2": "Brytare 2: alternativ för L2",
+          "t2_brightness": "Brytare 2: ljusstyrka när den tänds",
+          "t2_color_temp": "Brytare 2: färgtemperatur när den tänds",
+          "t2_high": "Brytare 2: hastighet för L1",
+          "t2_normal": "Brytare 2: hastighet för L2"
+        }
       }
+    },
+    "abort": {
+      "no_wallswitch": "Ingen Wall Switch-styrenhet hittades. Lägg först till den under Inställningar → Enheter och tjänster (den visas som en upptäckt ESPHome-enhet).",
+      "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress."
     }
   },
   "selector": {
@@ -43,6 +125,55 @@
         "media": "Media (högtalare, Följ mig)",
         "panels": "Väggpaneler",
         "assistant": "Assistent (lokal AI, röst)"
+      }
+    },
+    "knob_category": {
+      "options": {
+        "volume": "Volym (vrid: volym, tryck: spela/paus)",
+        "light": "Belysning (vrid: ljusstyrka, tryck: på/av)",
+        "cover": "Gardiner (vrid: position, tryck: öppna/stäng)",
+        "temperature": "Temperatur (vrid: börvärde)",
+        "color_temp": "Färgtemperatur (vrid: varmare/kallare, tryck: på/av)",
+        "fan": "Fläkthastighet (vrid: hastighet, tryck: på/av)",
+        "event": "Egen automation (bara händelser)"
+      }
+    },
+    "held_category": {
+      "options": {
+        "none": "Ingen",
+        "volume": "Volym (vrid: volym, tryck: spela/paus)",
+        "light": "Belysning (vrid: ljusstyrka, tryck: på/av)",
+        "cover": "Gardiner (vrid: position, tryck: öppna/stäng)",
+        "temperature": "Temperatur (vrid: börvärde)",
+        "color_temp": "Färgtemperatur (vrid: varmare/kallare, tryck: på/av)",
+        "fan": "Fläkthastighet (vrid: hastighet, tryck: på/av)",
+        "event": "Egen automation (bara händelser)"
+      }
+    },
+    "step_size": {
+      "options": {
+        "fine": "Fint (1 %)",
+        "normal": "Normalt (4 %)",
+        "coarse": "Grovt (10 %)"
+      }
+    },
+    "toggle_category": {
+      "options": {
+        "on_off": "På/Av (L1 på, L2 av)",
+        "light": "Belysning (L1 tänd med ljusstyrka, L2 släck)",
+        "cover": "Gardiner/Persienner (L1 öppna, L2 stäng)",
+        "scene": "Scen (L1 scen A, L2 scen B)",
+        "fan": "Fläkt/Ventilation (L1 forcerad, L2 normal)",
+        "garage": "Garageport/Grind (L1 öppna, L2 stäng)",
+        "house_mode": "Husläge (L1 och L2 väljer ett alternativ)",
+        "media": "Media (L1 spela, L2 paus)",
+        "event": "Egen automation (bara händelser)"
+      }
+    },
+    "toggle_mode": {
+      "options": {
+        "position": "Läge (L1 och L2 fasta)",
+        "flip": "Varje omslag växlar"
       }
     }
   },
@@ -73,6 +204,18 @@
     "restored": {
       "title": "THEopenHome: configuration.yaml återställd",
       "description": "Konfigurationskontrollen misslyckades efter att THEopenHome ändrat configuration.yaml, så den återställdes från {backup}. Fel:\n\n{errors}"
+    },
+    "wallswitch_new_module": {
+      "title": "Wall Switch: ny {module} på {address}",
+      "description": "{controller} har hittat en {module} på adress {address}. Ställ in den under Inställningar → Enheter och tjänster → THEopenHome → Konfigurera → Wall Switch."
+    },
+    "wallswitch_missing_module": {
+      "title": "Wall Switch: {name} hittas inte",
+      "description": "{controller} hittar inte längre modulen på adress {address} ({name}). Kontrollera kabeln och DIP-läget. Inställningarna sparas tills modulen är tillbaka."
+    },
+    "wallswitch_toggle_fault": {
+      "title": "Wall Switch: kontrollera kopplingen för {name}",
+      "description": "Brytare {toggle} på adress {address} har ingen eller båda kontakterna slutna. Kontrollera ledarna till COM, L1 och L2. Brytaren slår inte om något förrän felet är åtgärdat."
     }
   }
 }
