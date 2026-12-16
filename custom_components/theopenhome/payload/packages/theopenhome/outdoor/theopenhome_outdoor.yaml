@@ -15,6 +15,7 @@
 #                            ph), free chlorine (mg/L or ppm) and ORP (mV)
 #   theopenhome_pool_pump    the circulation pump (switch)
 #   theopenhome_pool_heater  the pool heater or heat pump (switch or climate)
+#   theopenhome_pool_light   the pool lights (light or switch), for the panels
 # - The pump runs the set number of hours a day, in the cheapest hours (energy
 #   package). It always gets its hours: if the day is running out, it runs anyway.
 # - The heater runs while the pump runs and the water is below the target.

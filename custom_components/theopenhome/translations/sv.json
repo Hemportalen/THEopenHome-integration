@@ -155,14 +155,24 @@
       },
       "assistant": {
         "title": "Husets AI",
-        "description": "Välj \"THEopenHome\" som konversationsagent i den assistent som dina Satellite1 använder (Inställningar → Röstassistenter). Den skickar varje fråga vidare till AI:n du väljer här, med rollen för rummet frågan kom från.",
+        "description": "Välj \"THEopenHome\" som konversationsagent i den assistent som dina Satellite1 använder (Inställningar → Röstassistenter). Den skickar varje fråga vidare till AI:n du väljer här, med rollen för rummet frågan kom från.\n\nFörslagen kommer från THEopenHomes hjärna på Mac Studio, bredvid Ollama. Installera den med brain/macos/install.sh och fyll i adressen och token som den skriver ut.",
         "data": {
           "agent": "AI-agent",
-          "agent_no_control": "AI-agent utan hemstyrning"
+          "agent_no_control": "AI-agent utan hemstyrning",
+          "brain_url": "Hjärnan på Mac Studio (adress)",
+          "brain_token": "Token",
+          "suggestions": "Förslag på panelerna",
+          "speak_suggestions": "Säg nya förslag i rum där någon är",
+          "quiet_start": "Tyst från (timme)",
+          "quiet_end": "Tyst till (timme)"
         },
         "data_description": {
           "agent": "Till exempel en Ollama-konversationsagent med AI-verktyget Enhetsstyrning.",
-          "agent_no_control": "Används av en Satellite1 som inte får styra huset. En agent utan AI-verktyg."
+          "agent_no_control": "Används av en Satellite1 som inte får styra huset. En agent utan AI-verktyg.",
+          "brain_url": "Till exempel http://192.168.1.20:8765. Tomt: inga förslag.",
+          "brain_token": "Lämna tomt för att behålla token du angav tidigare.",
+          "speak_suggestions": "Spelas i rummets takhögtalare. Av: förslagen visas bara på panelerna.",
+          "quiet_start": "Inga nya förslag mellan dessa timmar."
         }
       },
       "role": {
@@ -210,7 +220,9 @@
       "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome."
     },
     "error": {
-      "speaker_missing": "Välj en högtalare."
+      "speaker_missing": "Välj en högtalare.",
+      "cannot_connect": "Kunde inte nå hjärnan på den adressen. Är den igång på Macen?",
+      "invalid_token": "Hjärnan godtog inte token."
     }
   },
   "selector": {
@@ -340,6 +352,37 @@
             "title": "Stäng av \"Föredra lokal hantering av kommandon\"",
             "description": "Assistenten {pipelines} använder THEopenHome men svarar själv först på enkla kommandon som \"tänd lampan\". De svaren kommer då från Satellite1 och inte från takhögtalarna. THEopenHome svarar på dem på samma sätt, så inget annat ändras. Stänga av inställningen?"
           }
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "suggestion": {
+        "name": "Assistentens förslag"
+      }
+    },
+    "button": {
+      "suggestion_accept": {
+        "name": "Förslag: Gör det"
+      },
+      "suggestion_dismiss": {
+        "name": "Förslag: Inte nu"
+      }
+    }
+  },
+  "services": {
+    "suggestion_answer": {
+      "name": "Svara på förslaget",
+      "description": "Gör det eller Inte nu för husets AI-förslag.",
+      "fields": {
+        "id": {
+          "name": "Förslag",
+          "description": "Attributet id på förslagssensorn."
+        },
+        "answer": {
+          "name": "Svar",
+          "description": "accept genomför förslaget, dismiss betyder inte nu."
         }
       }
     }

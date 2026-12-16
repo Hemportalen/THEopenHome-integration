@@ -37,6 +37,16 @@ REPLY_SPEAKER = "speaker"  # a speaker chosen by hand
 REPLY_SATELLITE = "satellite"  # the Satellite1's own speaker
 REPLIES = (REPLY_ROOM, REPLY_SPEAKER, REPLY_SATELLITE)
 
+# THEopenHome's brain on the Mac Studio (options of the house entry).
+CONF_BRAIN_URL = "brain_url"
+CONF_BRAIN_TOKEN = "brain_token"
+CONF_SUGGESTIONS = "suggestions"
+CONF_SPEAK_SUGGESTIONS = "speak_suggestions"
+CONF_QUIET_START = "quiet_start"
+CONF_QUIET_END = "quiet_end"
+BRAIN_OPTIONS = (CONF_BRAIN_URL, CONF_BRAIN_TOKEN, CONF_SUGGESTIONS, CONF_SPEAK_SUGGESTIONS, CONF_QUIET_START, CONF_QUIET_END)
+SERVICE_ANSWER = "suggestion_answer"
+
 PAYLOAD_DIR = Path(__file__).parent / "payload"
 
 # core is always installed: every other package builds on it.

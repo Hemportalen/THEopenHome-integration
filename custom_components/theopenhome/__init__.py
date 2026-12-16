@@ -18,14 +18,19 @@ from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.check_config import async_check_ha_config_file
+import voluptuous as vol
 
+from .brain_link import BrainError, BrainLink
 from .const import (
     ALL_MODULES,
+    BRAIN_OPTIONS,
+    CONF_BRAIN_URL,
     CONF_APPLY,
     CONF_AREA,
     CONF_MAC,
@@ -44,13 +49,14 @@ from .const import (
     LABELS,
     PAYLOAD_DIR,
     REQUIRED_MODULES,
+    SERVICE_ANSWER,
 )
 from .installer import SyncResult, restore_backup, sync
 from .devices import async_apply_name_and_area, async_link_device, device_for_mac, entry_kind
 from .wallswitch import CONF_WALLSWITCH, WallSwitchManager, legacy_settings
 
 DATA_MANAGER = "wallswitch_manager"
-HOUSE_PLATFORMS = [Platform.CONVERSATION]
+HOUSE_PLATFORMS = [Platform.BUTTON, Platform.CONVERSATION, Platform.SENSOR]
 DATA_USERS = "manager_users"
 
 _LOGGER = logging.getLogger(__name__)
@@ -93,10 +99,44 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _update_issues(hass, result)
     await _async_move_wallswitch_settings(hass, entry)
 
-    hass.data[DOMAIN][entry.entry_id] = {"modules": modules}
+    hass.data[DOMAIN][entry.entry_id] = {"modules": modules, "brain_options": _brain_options(entry)}
+    if entry.options.get(CONF_BRAIN_URL):
+        brain = BrainLink(hass, entry)
+        hass.data[DOMAIN][entry.entry_id]["brain"] = brain
+        await brain.async_start()
+        entry.async_on_unload(brain.async_stop)
+    _register_services(hass)
     await hass.config_entries.async_forward_entry_setups(entry, HOUSE_PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+def _brain_options(entry: ConfigEntry) -> dict:
+    return {k: entry.options.get(k) for k in BRAIN_OPTIONS}
+
+
+def _register_services(hass: HomeAssistant) -> None:
+    """theopenhome.suggestion_answer: Gör det / Inte nu, from the panels."""
+    if hass.services.has_service(DOMAIN, SERVICE_ANSWER):
+        return
+
+    async def answer(call: ServiceCall) -> None:
+        brain = next(
+            (d["brain"] for d in hass.data.get(DOMAIN, {}).values() if isinstance(d, dict) and d.get("brain")), None
+        )
+        if brain is None:
+            raise HomeAssistantError("THEopenHome's brain is not set up")
+        try:
+            await brain.async_answer(call.data["id"], call.data["answer"])
+        except BrainError as err:
+            raise HomeAssistantError(str(err)) from err
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ANSWER,
+        answer,
+        schema=vol.Schema({vol.Required("id"): str, vol.Required("answer"): vol.In(["accept", "dismiss"])}),
+    )
 
 
 async def _async_setup_device(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -228,7 +268,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload the house when the user changes the modules."""
     data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-    if data and data["modules"] == selected_modules(entry):
+    if data and data["modules"] == selected_modules(entry) and data.get("brain_options") == _brain_options(entry):
         return
     await hass.config_entries.async_reload(entry.entry_id)
 

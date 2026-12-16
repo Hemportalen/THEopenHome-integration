@@ -26,72 +26,13 @@
 # - script.theopenhome_assistant_say: speaks a message on a room's ceiling speakers
 # - script.theopenhome_assistant_ask: asks the AI a question, optionally answering
 #   out loud in a room, and returns the answer (for the panels)
-# - sensor.theopenhome_assistant_suggestion: a short suggestion for the panels' Home
-#   page, written by the AI task every 30 minutes from the state of the house
 #
-# The agent, the AI task and the voice are found automatically: the Ollama
-# integration's conversation and ai_task entities, and Piper's tts entity (or the
-# first text to speech entity). Pause the suggestions with
-# input_boolean.theopenhome_assistant_suggestions_paused.
-
-input_boolean:
-  theopenhome_assistant_suggestions_paused:
-    name: "THEopenHome assistant suggestions paused"
-    icon: mdi:lightbulb-question-outline
-
-template:
-  - triggers:
-      - trigger: time_pattern
-        minutes: "/30"
-      - trigger: event
-        event_type: theopenhome_assistant_refresh
-    conditions:
-      - condition: state
-        entity_id: input_boolean.theopenhome_assistant_suggestions_paused
-        state: "off"
-      - "{{ integration_entities('ollama') | select('match', 'ai_task\\.') | list | count > 0 }}"
-    actions:
-      - variables:
-          task_entity: "{{ integration_entities('ollama') | select('match', 'ai_task\\.') | first }}"
-          facts: >
-            Tid: {{ now().strftime('%A %H:%M') }}.
-            Husläge: {{ states('input_select.theopenhome_house_mode') }}.
-            Rum med någon i: {{ (state_attr('sensor.theopenhome_presence', 'occupied') or []) | map('area_name') | join(', ') or 'inga' }}.
-            Ute: {{ states('sensor.theopenhome_outdoor_temperature') }} °C, regn: {{ states('binary_sensor.theopenhome_outdoor_raining') }}.
-            Elpris nu: {{ states('sensor.theopenhome_electricity_price') }} kr/kWh, nivå: {{ state_attr('sensor.theopenhome_electricity_price', 'level') }}.
-            Billigaste timmarna i dag (klockslag): {{ (state_attr('sensor.theopenhome_electricity_price', 'cheap_slots') or []) | map('regex_replace', '^.*T(\\d\\d):.*$', '\\1') | unique | join(', ') or 'okänt' }}.
-            Öppna fönster i: {{ (state_attr('sensor.theopenhome_open_windows', 'areas') or []) | map('area_name') | join(', ') or 'inga' }}.
-            Garage eller grind öppen: {{ states('binary_sensor.theopenhome_garage_or_gate_open') }}.
-            Olåsta dörrar: {{ states('binary_sensor.theopenhome_doors_unlocked') }}.
-            Larm: {{ states('alarm_control_panel.alarmo') }}.
-            Pool: {{ states('sensor.theopenhome_pool_quality') }}.
-      - action: ai_task.generate_data
-        continue_on_error: true
-        target:
-          entity_id: "{{ task_entity }}"
-        data:
-          task_name: THEopenHome suggestion
-          instructions: |
-            Du är husets assistent. Skriv EN kort och vänlig mening på svenska (högst 120 tecken)
-            som ger ett användbart förslag till de boende just nu, utifrån fakta nedan. Föreslå bara
-            något som fakta stödjer, till exempel att stänga ett fönster, köra disk eller tvätt när elen
-            är billig, eller att garaget står öppet. Nämn aldrig personer. Om inget är värt att säga,
-            skriv en kort hälsning som passar tiden på dygnet.
-
-            {{ facts }}
-        response_variable: result
-    sensor:
-      - name: "THEopenHome assistant suggestion"
-        unique_id: theopenhome_assistant_suggestion
-        icon: mdi:lightbulb-on-outline
-        state: >
-          {{ (result.data | string | trim | truncate(240, true, '…'))
-             if result is defined and result.data is defined
-             else this.state }}
-        attributes:
-          updated: >
-            {{ now().isoformat() if result is defined and result.data is defined
-               else this.attributes.updated | default(none) }}
+# The suggestions on the panels' Home page come from the THEopenHome integration:
+# its brain runs on the Mac Studio next to Ollama, learns the house's habits and
+# writes one suggestion at a time (THEopenHome → Configure → Assistant).
+#
+# The agent and the voice are found automatically: the Ollama integration's
+# conversation entity, and Piper's tts entity (or the first text to speech entity).
 
 script:
   theopenhome_assistant_say:

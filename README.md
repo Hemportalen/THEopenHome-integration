@@ -122,6 +122,21 @@ THEopenHome's assistant reads the answer with the voice of the Satellite1's assi
 
 This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off. Timers still ring on the Satellite1; they move to the ceiling speakers with THEopenHome's own Satellite1 firmware.
 
+## Suggestions from the house AI
+
+The panels' Home page shows one suggestion at a time, written by Ollama from the house's habits: "Nobody is in the kitchen and the light is on. Turn it off?" with **Do it** and **Not now**. Nothing happens without a yes.
+
+The work is done on the Mac Studio, next to Ollama, by THEopenHome's **brain** ([brain/](brain/README.md)). Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion.
+
+1. Install the brain on the Mac: `brain/macos/install.sh`. It prints an address and a token.
+2. **THEopenHome → Configure → Assistant:** enter them. Choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
+
+- **Habits:** counted every night from the last four weeks, per room and weekday or weekend. The first time, Home Assistant sends the brain its history once, a day at a time.
+- **One at a time:** a suggestion stays until it is answered, done, or two hours old. *Not now* keeps it away for a day (a week after the third time).
+- **Automations:** said yes to three times at about the same time, it comes back as "Shall I turn off the kitchen light at 22:50 every weekday?". *Yes* adds the automation to `automations.yaml`.
+- **Safe actions only:** Home Assistant checks every action again: only entities exposed to the assistant, and never unlocking, disarming or opening.
+- `sensor.theopenhome_assistant_suggestion` holds the suggestion; the buttons and the action `theopenhome.suggestion_answer` answer it.
+
 ## Things to know
 
 - The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.

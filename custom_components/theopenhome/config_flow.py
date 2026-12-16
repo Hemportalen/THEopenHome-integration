@@ -33,12 +33,15 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .const import (
     CONF_AGENT,
     CONF_AGENT_NO_CONTROL,
     CONF_APPLY,
+    CONF_BRAIN_TOKEN,
+    CONF_BRAIN_URL,
     CONF_AREA,
     CONF_HOST,
     CONF_KIND,
@@ -46,9 +49,13 @@ from .const import (
     CONF_MODULES,
     CONF_NAME,
     CONF_PORT,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
     CONF_REPLY,
     CONF_SLOTS,
+    CONF_SPEAK_SUGGESTIONS,
     CONF_SPEAKER,
+    CONF_SUGGESTIONS,
     DEFAULT_MODULES,
     DOMAIN,
     HOUSE_UNIQUE_ID,
@@ -61,7 +68,7 @@ from .const import (
     REPLY_SPEAKER,
     TITLE,
 )
-from . import roles, satellite1, speakers
+from . import brain_link, roles, satellite1, speakers
 from .devices import (
     DEVICE_TYPES,
     ESPHOME_PORT,
@@ -457,25 +464,54 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
     # ------------------------------------------------------------ The house AI
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The AI agents THEopenHome's assistant passes questions on to."""
+        """The AI agents THEopenHome's assistant passes questions on to, and the brain on the Mac Studio."""
         options = self.config_entry.options
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    **options,
-                    CONF_AGENT: user_input.get(CONF_AGENT),
-                    CONF_AGENT_NO_CONTROL: user_input.get(CONF_AGENT_NO_CONTROL),
-                }
-            )
+            url = (user_input.get(CONF_BRAIN_URL) or "").strip().rstrip("/")
+            token = (user_input.get(CONF_BRAIN_TOKEN) or "").strip() or options.get(CONF_BRAIN_TOKEN, "")
+            if url:
+                if not url.startswith(("http://", "https://")):
+                    url = f"http://{url}"
+                try:
+                    await brain_link.async_check(self.hass, url, token)
+                except brain_link.BrainError as err:
+                    errors[CONF_BRAIN_URL] = str(err) if str(err) in ("invalid_token", "cannot_connect") else "cannot_connect"
+            if not errors:
+                new = {k: v for k, v in options.items() if k not in (CONF_BRAIN_URL, CONF_BRAIN_TOKEN)}
+                new.update(
+                    {
+                        CONF_AGENT: user_input.get(CONF_AGENT),
+                        CONF_AGENT_NO_CONTROL: user_input.get(CONF_AGENT_NO_CONTROL),
+                        CONF_SUGGESTIONS: user_input.get(CONF_SUGGESTIONS, True),
+                        CONF_SPEAK_SUGGESTIONS: user_input.get(CONF_SPEAK_SUGGESTIONS, False),
+                        CONF_QUIET_START: int(user_input.get(CONF_QUIET_START, 23)),
+                        CONF_QUIET_END: int(user_input.get(CONF_QUIET_END, 6)),
+                    }
+                )
+                if url:
+                    new[CONF_BRAIN_URL] = url
+                    new[CONF_BRAIN_TOKEN] = token
+                return self.async_create_entry(data=new)
         agents = ConversationAgentSelector(ConversationAgentSelectorConfig())
+        hour = NumberSelector(NumberSelectorConfig(min=0, max=23, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="h"))
         return self.async_show_form(
             step_id="assistant",
             data_schema=vol.Schema(
                 {
                     vol.Optional(CONF_AGENT, description=_suggest(options.get(CONF_AGENT))): agents,
                     vol.Optional(CONF_AGENT_NO_CONTROL, description=_suggest(options.get(CONF_AGENT_NO_CONTROL))): agents,
+                    vol.Optional(CONF_BRAIN_URL, description=_suggest(options.get(CONF_BRAIN_URL))): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.URL)
+                    ),
+                    vol.Optional(CONF_BRAIN_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                    vol.Required(CONF_SUGGESTIONS, default=options.get(CONF_SUGGESTIONS, True)): BooleanSelector(),
+                    vol.Required(CONF_SPEAK_SUGGESTIONS, default=options.get(CONF_SPEAK_SUGGESTIONS, False)): BooleanSelector(),
+                    vol.Required(CONF_QUIET_START, default=options.get(CONF_QUIET_START, 23)): hour,
+                    vol.Required(CONF_QUIET_END, default=options.get(CONF_QUIET_END, 6)): hour,
                 }
             ),
+            errors=errors,
         )
 
     # ------------------------------------------------------------ Satellite1 role

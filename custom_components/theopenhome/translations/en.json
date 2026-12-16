@@ -155,14 +155,24 @@
       },
       "assistant": {
         "title": "The house AI",
-        "description": "Choose \"THEopenHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.",
+        "description": "Choose \"THEopenHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.\n\nSuggestions come from THEopenHome's brain on the Mac Studio, next to Ollama. Install it with brain/macos/install.sh and enter the address and token it prints.",
         "data": {
           "agent": "AI agent",
-          "agent_no_control": "AI agent without home control"
+          "agent_no_control": "AI agent without home control",
+          "brain_url": "Brain on the Mac Studio (address)",
+          "brain_token": "Token",
+          "suggestions": "Suggestions on the panels",
+          "speak_suggestions": "Say new suggestions in rooms where someone is",
+          "quiet_start": "Quiet from (hour)",
+          "quiet_end": "Quiet until (hour)"
         },
         "data_description": {
           "agent": "For example an Ollama conversation agent with the AI tool Device control.",
-          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools."
+          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools.",
+          "brain_url": "For example http://192.168.1.20:8765. Empty: no suggestions.",
+          "brain_token": "Leave empty to keep the token you entered before.",
+          "speak_suggestions": "Played on the room's ceiling speakers. Off: suggestions are only shown on the panels.",
+          "quiet_start": "No new suggestions between these hours."
         }
       },
       "role": {
@@ -210,7 +220,9 @@
       "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome."
     },
     "error": {
-      "speaker_missing": "Choose a speaker."
+      "speaker_missing": "Choose a speaker.",
+      "cannot_connect": "Could not reach the brain at that address. Is it running on the Mac?",
+      "invalid_token": "The brain did not accept the token."
     }
   },
   "selector": {
@@ -340,6 +352,37 @@
             "title": "Turn off \"Prefer handling commands locally\"",
             "description": "The assistant {pipelines} uses THEopenHome but answers simple commands such as \"turn on the light\" itself first. Those answers then come from the Satellite1 and not from the ceiling speakers. THEopenHome answers them in the same way, so nothing else changes. Turn the setting off?"
           }
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "suggestion": {
+        "name": "Assistant suggestion"
+      }
+    },
+    "button": {
+      "suggestion_accept": {
+        "name": "Suggestion: Do it"
+      },
+      "suggestion_dismiss": {
+        "name": "Suggestion: Not now"
+      }
+    }
+  },
+  "services": {
+    "suggestion_answer": {
+      "name": "Answer the suggestion",
+      "description": "Do it or Not now for the house AI's suggestion.",
+      "fields": {
+        "id": {
+          "name": "Suggestion",
+          "description": "The id attribute of the suggestion sensor."
+        },
+        "answer": {
+          "name": "Answer",
+          "description": "accept carries out the suggestion; dismiss says not now."
         }
       }
     }

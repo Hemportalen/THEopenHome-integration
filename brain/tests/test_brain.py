@@ -1,0 +1,191 @@
+"""Tests for the brain: habits, deviations, the one suggestion and the web service."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from theopenhome_brain.engine import Brain
+from theopenhome_brain.habits import WEEKDAY, find_habits
+from theopenhome_brain.server import make_app
+from theopenhome_brain.store import Entity, Store
+
+TZ = ZoneInfo("Europe/Stockholm")
+LIGHT = "light.kok_tak"
+SENSOR = "binary_sensor.kok_narvaro"
+SCENE = "scene.film"
+LOCK = "lock.ytterdorr"
+
+ENTITIES = [
+    {"entity_id": LIGHT, "name": "Kök tak", "area": "Kök"},
+    {"entity_id": SENSOR, "name": "Kök närvaro", "area": "Kök", "device_class": "occupancy"},
+    {"entity_id": SCENE, "name": "Film", "area": "Vardagsrum"},
+    {"entity_id": LOCK, "name": "Ytterdörr", "area": "Hall", "exposed": False},
+    {"entity_id": "input_select.husläge", "name": "Husläge", "role": "house_mode"},
+]
+
+
+def ts(day: datetime, hour: int, minute: int = 0) -> float:
+    return day.replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp()
+
+
+def kitchen_weeks(start: datetime, days: int = 21) -> list[tuple[float, str, str]]:
+    """The kitchen light: on about 06:30, off about 22:40 every weekday. The kitchen is used 06–08."""
+    events = [(ts(start - timedelta(days=1), 12), LIGHT, "off"), (ts(start - timedelta(days=1), 12), SENSOR, "off")]
+    for n in range(days):
+        day = start + timedelta(days=n)
+        if day.weekday() >= 5:
+            continue
+        wobble = (n % 3) * 5
+        events += [
+            (ts(day, 6, 30 + wobble), LIGHT, "on"),
+            (ts(day, 6, 25), SENSOR, "on"),
+            (ts(day, 8, 10), SENSOR, "off"),
+            (ts(day, 22, 35 + wobble), LIGHT, "off"),
+        ]
+        if day.weekday() == 4:
+            events.append((ts(day, 19, 5), SCENE, day.isoformat()))
+    return sorted(events)
+
+
+def entities() -> dict[str, Entity]:
+    return {e["entity_id"]: Entity.from_dict(e) for e in ENTITIES}
+
+
+def test_habits_from_history() -> None:
+    start = datetime(2026, 11, 2, tzinfo=TZ)  # a Monday
+    end = (start + timedelta(days=21)).timestamp()
+    habits = find_habits(kitchen_weeks(start), entities(), start.timestamp(), end, "Europe/Stockholm")
+    by_key = {h.key: h for h in habits}
+    off = by_key[f"off:{LIGHT}:{WEEKDAY}"]
+    assert off.describe(entities()) .startswith("Kök tak (Kök) stängs av vardagar runt 22:4")
+    on = by_key[f"on:{LIGHT}:{WEEKDAY}"]
+    assert "06:3" in on.describe(entities())
+    used = by_key[f"used:{SENSOR}:{WEEKDAY}"]
+    assert used.describe(entities()) == "Kök närvaro: används vardagar 06:00–09:00"
+    assert f"on:{LIGHT}:weekend" not in by_key  # nothing happens at weekends
+    # Friday's film is 3 of 15 weekdays: not a habit.
+    assert not any(h.entity_id == SCENE for h in habits)
+
+
+class FakeAI:
+    def __init__(self, answer: dict) -> None:
+        self.answer = answer
+        self.calls: list[tuple[str, str]] = []
+
+    async def __call__(self, system: str, user: str) -> dict:
+        self.calls.append((system, user))
+        return self.answer
+
+
+def make_brain(tmp_path, answer: dict) -> tuple[Brain, FakeAI, datetime]:
+    ai = FakeAI(answer)
+    brain = Brain(Store(tmp_path / "brain.db"), ai)
+    start = datetime(2026, 11, 2, tzinfo=TZ)
+    brain.update_house({"entities": ENTITIES, "states": {LIGHT: "on", SENSOR: "off"}, "time_zone": "Europe/Stockholm"})
+    brain.store.add_events(kitchen_weeks(start))
+    brain.count_habits((start + timedelta(days=21)).timestamp())
+    return brain, ai, start
+
+
+AI_ANSWER = {
+    "suggest": True,
+    "key": f"[off:{LIGHT}]",
+    "text": "Ingen är i köket och lampan är tänd. Släcka?",
+    "why": "Den brukar släckas runt 22:40.",
+    "button": "Släck",
+    "service": "light.turn_off",
+    "entity_id": [LIGHT],
+}
+
+
+async def test_one_suggestion_from_a_deviation(tmp_path) -> None:
+    brain, ai, start = make_brain(tmp_path, AI_ANSWER)
+    monday = start + timedelta(days=21)
+    now = ts(monday, 23, 20)
+    suggestion = await brain.think(now - 3600 * 2)  # 21:20: nothing unusual yet, but the AI is asked
+    assert ai.calls and "off:" not in ai.calls[0][1].split("Avvikelser just nu:")[1].split("\n\n")[0]
+    brain.current = None
+    brain.last_ask = 0
+    brain.house.quiet_start = brain.house.quiet_end = 0  # no quiet hours in this test
+    suggestion = await brain.think(now)
+    assert suggestion is not None
+    assert suggestion.key == f"off:{LIGHT}"
+    assert suggestion.action == {"service": "light.turn_off", "entity_id": [LIGHT]}
+    assert suggestion.button == "Släck"
+    assert f"[off:{LIGHT}]" in ai.calls[-1][1]
+    # One at a time: the same suggestion until it is answered, without asking again.
+    calls = len(ai.calls)
+    assert (await brain.think(now + 60)).id == suggestion.id
+    assert len(ai.calls) == calls
+    # Turning the light off withdraws it.
+    brain.add_events([[now + 120, LIGHT, "off"]])
+    assert brain.current is None
+
+
+async def test_quiet_hours_and_pause(tmp_path) -> None:
+    brain, ai, start = make_brain(tmp_path, AI_ANSWER)
+    assert await brain.think(ts(start + timedelta(days=21), 23, 20)) is None  # 23–06 is quiet
+    brain.update_house({"paused": True, "quiet_start": 0, "quiet_end": 0})
+    assert await brain.think(ts(start + timedelta(days=21), 12)) is None
+    assert ai.calls == []
+
+
+async def test_ai_cannot_use_hidden_entities(tmp_path) -> None:
+    answer = dict(AI_ANSWER, key="dörr", service="lock.unlock", entity_id=[LOCK], text="Lås upp?")
+    brain, _ai, start = make_brain(tmp_path, answer)
+    brain.house.quiet_start = brain.house.quiet_end = 0
+    suggestion = await brain.think(ts(start + timedelta(days=21), 12))
+    assert suggestion is not None and suggestion.action is None and suggestion.button == "Okej"
+
+
+async def test_not_now_and_automation(tmp_path) -> None:
+    brain, _ai, start = make_brain(tmp_path, AI_ANSWER)
+    brain.house.quiet_start = brain.house.quiet_end = 0
+    day = start + timedelta(days=21)
+    first = await brain.think(ts(day, 23, 20))
+    assert brain.answer(first.id, "dismiss", ts(day, 23, 21))
+    brain.house.states[LIGHT] = "on"
+    second = await brain.think(ts(day, 23, 40))
+    assert second is None or second.key != first.key  # snoozed for a day
+    brain.current = None
+    # Yes three weekdays in a row, at about 22:50 -> an automation is suggested.
+    for n in range(1, 4):
+        evening = day + timedelta(days=n)
+        brain.store.add_feedback(f"off:{LIGHT}", "accept", "action", {"service": "light.turn_off", "entity_id": [LIGHT]}, ts(evening, 22, 50 + n))
+    suggestion = await brain.think(ts(day + timedelta(days=4), 12))
+    assert suggestion.automation is not None
+    assert suggestion.automation["time"] == "22:50:00"
+    assert suggestion.automation["weekdays"] == ["mon", "tue", "wed", "thu", "fri"]
+    assert suggestion.text == "Ska jag stänga av Kök tak 22:50 varje vardag?"
+    assert brain.answer(suggestion.id, "accept", ts(day + timedelta(days=4), 12, 1))
+    brain.house.paused = False
+    nxt = await brain.think(ts(day + timedelta(days=4), 13))
+    assert nxt is None or nxt.automation is None  # not suggested twice
+
+
+@pytest.fixture
+async def client(aiohttp_client, tmp_path):
+    brain = Brain(Store(tmp_path / "brain.db"), FakeAI({"suggest": False}))
+    return await aiohttp_client(make_app(brain, "hemligt"))
+
+
+async def test_service_needs_the_token(client) -> None:
+    assert (await client.get("/health")).status == 401
+    assert (await client.get("/health", headers={"Authorization": "Bearer fel"})).status == 401
+
+
+async def test_service(client) -> None:
+    auth = {"Authorization": "Bearer hemligt"}
+    assert (await client.post("/house", json={"entities": ENTITIES, "states": {LIGHT: {"s": "on"}}}, headers=auth)).status == 200
+    start = datetime(2026, 11, 2, tzinfo=TZ)
+    events = [list(e) for e in kitchen_weeks(start)]
+    response = await client.post("/history", json={"events": events, "last": True}, headers=auth)
+    assert (await response.json())["days"] > 20
+    assert (await client.post("/events", json={"events": [[start.timestamp() + 22 * 86400, LIGHT, "off"]]}, headers=auth)).status == 200
+    health = await (await client.get("/health", headers=auth)).json()
+    assert health["ok"] and health["days"] > 20
+    assert (await (await client.get("/suggestion", headers=auth)).json()) == {"suggestion": None}
+    assert (await (await client.post("/feedback", json={"id": "x", "answer": "accept"}, headers=auth)).json()) == {"ok": False}

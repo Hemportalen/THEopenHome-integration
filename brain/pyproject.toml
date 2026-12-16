@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "theopenhome-brain"
+description = "THEopenHome's brain: the house's habits and suggestions, next to Ollama on the Mac Studio"
+requires-python = ">=3.11"
+dependencies = ["aiohttp>=3.9"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "pytest-aiohttp>=1.0"]
+
+[project.scripts]
+theopenhome-brain = "theopenhome_brain.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "theopenhome_brain.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["theopenhome_brain*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
