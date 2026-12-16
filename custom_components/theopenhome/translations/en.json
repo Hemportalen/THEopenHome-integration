@@ -437,6 +437,9 @@
     "sensor": {
       "suggestion": {
         "name": "Assistant suggestion"
+      },
+      "wake_word": {
+        "name": "Wake word"
       }
     },
     "button": {
@@ -465,6 +468,46 @@
         "answer": {
           "name": "Answer",
           "description": "accept carries out the suggestion; dismiss says not now."
+        }
+      }
+    },
+    "get_to_know": {
+      "name": "Get to know a person",
+      "description": "Used by the wall panels: a person reads sentences and says the wake word to a Satellite1. Nothing is kept until the step finish.",
+      "fields": {
+        "step": {
+          "name": "Step",
+          "description": "start, sentence, wake_word, finish or cancel."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The person's name (step start)."
+        },
+        "area": {
+          "name": "Room",
+          "description": "The panel's room: the Satellite1 there listens (step start)."
+        },
+        "satellite": {
+          "name": "Satellite",
+          "description": "A voice satellite to listen with, instead of the one in the room."
+        },
+        "session": {
+          "name": "Session",
+          "description": "What step start returned."
+        },
+        "seconds": {
+          "name": "Seconds",
+          "description": "How long to listen for the wake word (step wake_word)."
+        }
+      }
+    },
+    "optimize_wake_word": {
+      "name": "Optimize the wake word",
+      "description": "Build a new version of Hej huset from everyone's recordings on the Mac Studio, and install it on the Satellite1s.",
+      "fields": {
+        "when": {
+          "name": "When",
+          "description": "night installs it at 03:00; now installs it as soon as it is ready."
         }
       }
     }

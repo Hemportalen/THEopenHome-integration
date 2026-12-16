@@ -195,6 +195,18 @@ class BrainLink:
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise BrainError(f"The brain on {self.url} does not answer: {err}") from err
 
+    async def request_file(self, path: str) -> bytes:
+        """A file from the brain, such as a new version of the wake word."""
+        session = async_get_clientsession(self.hass)
+        try:
+            async with session.get(
+                f"{self.url}{path}", headers={"Authorization": f"Bearer {self.token}"}, timeout=TIMEOUT
+            ) as response:
+                response.raise_for_status()
+                return await response.read()
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise BrainError(f"The brain on {self.url} does not answer: {err}") from err
+
     def _set_online(self, online: bool) -> None:
         if online != self.online:
             self.online = online

@@ -65,6 +65,7 @@ class Voices:
         self.store = store
         self.embed = embed
         self.recent: dict[str, tuple[float, list[float], str | None]] = {}
+        self.pending: dict[str, list[tuple[str, bytes]]] = {}  # phrases of sessions that are not done
 
     # -------------------------------------------------------------- profiles
 
@@ -99,6 +100,24 @@ class Voices:
         self.recent.clear()
 
     # -------------------------------------------------------------- learning and recognising
+
+    def stage(self, session: str, person: str, pcm: bytes) -> int:
+        """Keep a phrase for a session that is not done yet. Nothing is learned until commit."""
+        if seconds(pcm) < MIN_SECONDS:
+            raise ValueError("too_short")
+        phrases = self.pending.setdefault(session, [])
+        phrases.append((person, pcm[: int(MAX_SECONDS * SAMPLE_RATE * 2)]))
+        return sum(1 for who, _ in phrases if who == person)
+
+    def commit(self, session: str) -> int:
+        """The session is done: learn every phrase it kept. Returns how many."""
+        phrases = self.pending.pop(session, [])
+        for person, pcm in phrases:
+            self.enroll(person, pcm)
+        return len(phrases)
+
+    def discard(self, session: str) -> None:
+        self.pending.pop(session, None)
 
     def enroll(self, person: str, pcm: bytes) -> int:
         """Add a phrase read aloud to the person's profile. Returns the number of phrases so far."""

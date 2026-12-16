@@ -8,16 +8,23 @@
     POST /feedback     {"id": ..., "answer": "accept" | "dismiss"}
     GET  /habits       the habits in words
 
-    POST /voice/enroll?person=<id>   a phrase read aloud (16 kHz 16-bit mono PCM as the body)
+    POST /voice/enroll?person=<id>[&session=<id>]   a phrase read aloud (16 kHz 16-bit mono PCM as the body)
     POST /voice/identify             who said this (same audio) -> {"person", "score", "utterance"}
     POST /voice/correct              {"utterance": ..., "person": ...}: it was someone else
     GET  /voice/profiles             the people with a voice profile
     DELETE /voice/profiles[/<id>]    forget one person, or everyone (a new owner)
 
-    POST /wakeword/sample?word=hej_huset&kind=positive|negative&person=<id>
+    POST /wakeword/sample?word=hej_huset&kind=positive|negative&person=<id>[&session=<id>]
                                      a recording of the wake word, or of a word that is not it
     GET  /wakeword/samples?word=hej_huset     how many recordings, per person, and where they are
     DELETE /wakeword/samples?word=hej_huset   delete the recordings (when the training is done)
+
+    POST   /session/<id>/commit      a person got to know the house: keep what the session recorded
+    DELETE /session/<id>             it was stopped halfway: forget all of it
+
+    POST /wakeword/optimize          {"word": "hej_huset", "when": "night" | "now"}: build a new version
+    GET  /wakeword/optimize?word=    how far it has come: state, progress, seconds left, version
+    GET  /wakeword/model?word=&file=json|tflite    the version in use
 
 Every request carries "Authorization: Bearer <token>".
 """
@@ -39,12 +46,14 @@ from .engine import Brain
 from .store import Store
 from .suggest import ollama_request, parse_ollama
 from .voice import Voices, speechbrain_embedder
+from .optimize import Optimizer
 from .wakeword import WakeWordSamples
 
 _LOGGER = logging.getLogger(__name__)
 BRAIN = web.AppKey("brain", Brain)
 VOICES = web.AppKey("voices", Voices)
 WAKEWORD = web.AppKey("wakeword", WakeWordSamples)
+OPTIMIZER = web.AppKey("optimizer", Optimizer)
 DEFAULT_WORD = "hej_huset"
 HABITS_AT = (3, 30)  # count the habits every night at 03:30
 
@@ -105,8 +114,13 @@ async def _enroll(request: web.Request) -> web.Response:
     person = request.query.get("person", "").strip()
     if not person:
         raise web.HTTPBadRequest(text="person is missing")
+    session = request.query.get("session", "").strip()
+    voices = request.app[VOICES]
     try:
-        count = await asyncio.to_thread(request.app[VOICES].enroll, person, await request.read())
+        if session:
+            count = voices.stage(session, person, await request.read())
+        else:
+            count = await asyncio.to_thread(voices.enroll, person, await request.read())
     except ValueError as err:
         return web.json_response({"ok": False, "error": str(err)})
     except ImportError as err:
@@ -149,6 +163,8 @@ async def _wakeword_sample(request: web.Request) -> web.Response:
             query.get("kind", "positive"),
             person,
             await request.read(),
+            None,
+            query.get("session") or None,
         )
     except ValueError as err:
         return web.json_response({"ok": False, "error": str(err)})
@@ -161,6 +177,42 @@ async def _wakeword_samples(request: web.Request) -> web.Response:
         await asyncio.to_thread(request.app[WAKEWORD].delete, word)
         return web.json_response({"ok": True})
     return web.json_response(await asyncio.to_thread(request.app[WAKEWORD].summary, word))
+
+
+async def _session(request: web.Request) -> web.Response:
+    session = request.match_info["session"]
+    word = request.query.get("word", DEFAULT_WORD)
+    if request.method == "DELETE":
+        request.app[VOICES].discard(session)
+        await asyncio.to_thread(request.app[WAKEWORD].discard, word, session)
+        return web.json_response({"ok": True})
+    try:
+        phrases = await asyncio.to_thread(request.app[VOICES].commit, session)
+    except ImportError as err:
+        raise web.HTTPServiceUnavailable(text=f"voice_unavailable: {err}") from err
+    recordings = await asyncio.to_thread(request.app[WAKEWORD].commit, word, session)
+    return web.json_response({"ok": True, "phrases": phrases, "recordings": recordings})
+
+
+async def _optimize(request: web.Request) -> web.Response:
+    optimizer = request.app[OPTIMIZER]
+    if request.method == "GET":
+        return web.json_response(optimizer.status(request.query.get("word", DEFAULT_WORD)))
+    data = await request.json() if request.can_read_body else {}
+    when = data.get("when", "night")
+    if when not in ("night", "now"):
+        raise web.HTTPBadRequest(text="when is night or now")
+    try:
+        return web.json_response(optimizer.start(data.get("word", DEFAULT_WORD), when))
+    except RuntimeError as err:
+        raise web.HTTPServiceUnavailable(text=str(err)) from err
+
+
+async def _model(request: web.Request) -> web.Response:
+    path = request.app[OPTIMIZER].model_file(request.query.get("word", DEFAULT_WORD), request.query.get("file", "json"))
+    if path is None:
+        raise web.HTTPNotFound()
+    return web.FileResponse(path)
 
 
 async def _nightly(app: web.Application) -> None:
@@ -179,13 +231,18 @@ async def _nightly(app: web.Application) -> None:
 
 
 def make_app(
-    brain: Brain, token: str, voices: Voices | None = None, wakeword: WakeWordSamples | None = None
+    brain: Brain,
+    token: str,
+    voices: Voices | None = None,
+    wakeword: WakeWordSamples | None = None,
+    optimizer: Optimizer | None = None,
 ) -> web.Application:
     app = web.Application(middlewares=[_auth], client_max_size=4 * 1024 * 1024)
     app["token"] = token
     app[BRAIN] = brain
     app[VOICES] = voices or Voices(brain.store, _lazy(speechbrain_embedder))
     app[WAKEWORD] = wakeword or WakeWordSamples(brain.store.folder / "wakeword")
+    app[OPTIMIZER] = optimizer or Optimizer(app[WAKEWORD].folder)
     app.add_routes(
         [
             web.get("/health", _health),
@@ -204,12 +261,18 @@ def make_app(
             web.post("/wakeword/sample", _wakeword_sample),
             web.get("/wakeword/samples", _wakeword_samples),
             web.delete("/wakeword/samples", _wakeword_samples),
+            web.post("/session/{session}/commit", _session),
+            web.delete("/session/{session}", _session),
+            web.post("/wakeword/optimize", _optimize),
+            web.get("/wakeword/optimize", _optimize),
+            web.get("/wakeword/model", _model),
         ]
     )
 
     async def background(app: web.Application):
         task = asyncio.create_task(_nightly(app))
         yield
+        await app[OPTIMIZER].stop()
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task

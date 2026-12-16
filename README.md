@@ -162,6 +162,12 @@ THEopenHome's own wake word is trained on the Mac Studio, and it gets much bette
 
 It needs the brain and *Recognise who is speaking* (the audio comes through THEopenHome's speech-to-text). How the model is trained and put on the Satellite1: [Wake word](https://github.com/Hemportalen/THEopenHome/blob/main/Satellite1/docs/wake-word.md).
 
+## Getting to know a person on a panel
+
+On a wall panel, **Admin › Personer › Lär känna Lisa** does it all at once. The Satellite1 in the panel's room listens while the panel shows one step at a time: 15 everyday sentences (for *who is speaking*), then *Hej huset* in different tones, close and 4–5 metres away. The panel drives it through the action `theopenhome.get_to_know`. Nothing is saved unless every step is done; **Avsluta** forgets all of it.
+
+**Optimera väckningsordet** (`theopenhome.optimize_wake_word`) then builds a new version of *Hej huset* from everyone's recordings on the Mac Studio. `sensor.theopenhome_wake_word` shows how far it has come and how long is left. A better version is put in `esphome/theopenhome/wake-words/` and installed on every Satellite1 at 03:00, or at once if that was chosen (each one restarts, one at a time).
+
 ## Things to know
 
 - The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.

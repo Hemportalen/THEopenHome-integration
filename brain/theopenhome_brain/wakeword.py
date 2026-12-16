@@ -10,6 +10,11 @@ here as WAV files, in the folders the wake word trainer reads:
 
 These are the only recordings THEopenHome keeps. They stay on this Mac, and
 they can be deleted when the training is done (DELETE /wakeword/samples).
+
+Recordings made while a person is getting to know the house ("Lär känna" on a
+panel) belong to a session: they wait in <word>/pending/<session>/ and are
+only moved in when the whole session is done. A session that is stopped
+halfway is deleted, so nothing of it is kept.
 """
 
 from __future__ import annotations
@@ -38,14 +43,19 @@ class WakeWordSamples:
     def __init__(self, folder: str | Path) -> None:
         self.folder = Path(folder)
 
-    def add(self, word: str, kind: str, person: str, pcm: bytes, now: float | None = None) -> Path:
+    def add(
+        self, word: str, kind: str, person: str, pcm: bytes, now: float | None = None, session: str | None = None
+    ) -> Path:
         if kind not in KINDS:
             raise ValueError("kind")
         seconds = len(pcm) / 2 / SAMPLE_RATE
         if seconds < MIN_SECONDS:
             raise ValueError("too_short")
         pcm = pcm[: int(MAX_SECONDS * SAMPLE_RATE) * 2]
-        target = self.folder / safe(word) / KINDS[kind]
+        base = self.folder / safe(word)
+        if session:
+            base = base / "pending" / safe(session)
+        target = base / KINDS[kind]
         target.mkdir(parents=True, exist_ok=True)
         stamp = int((now or time.time()) * 1000)
         path = target / f"{safe(person)}-{stamp}.wav"
@@ -70,6 +80,24 @@ class WakeWordSamples:
                 people[person] = people.get(person, 0) + 1
             result[kind] = {"total": sum(people.values()), "people": people}
         return result
+
+    def commit(self, word: str, session: str) -> int:
+        """Move a session's recordings in with the others. Returns how many."""
+        base = self.folder / safe(word)
+        pending = base / "pending" / safe(session)
+        moved = 0
+        for sub in KINDS.values():
+            target = base / sub
+            for path in sorted((pending / sub).glob("*.wav")):
+                target.mkdir(parents=True, exist_ok=True)
+                path.replace(target / path.name)
+                moved += 1
+        shutil.rmtree(pending, ignore_errors=True)
+        return moved
+
+    def discard(self, word: str, session: str) -> None:
+        """Delete a session's recordings: it was stopped before it was done."""
+        shutil.rmtree(self.folder / safe(word) / "pending" / safe(session), ignore_errors=True)
 
     def delete(self, word: str) -> None:
         shutil.rmtree(self.folder / safe(word), ignore_errors=True)
