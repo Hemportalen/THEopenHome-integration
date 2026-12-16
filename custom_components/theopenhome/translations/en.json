@@ -10,22 +10,65 @@
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
         }
+      },
+      "add": {
+        "title": "Add to THEopenHome",
+        "description": "Which kind of device do you want to add?",
+        "data": {
+          "kind": "Device"
+        }
+      },
+      "found": {
+        "title": "{type} found",
+        "description": "New {type} have been found on the network. Press Submit to see all of them and choose the room for each."
+      },
+      "device": {
+        "title": "{type} {number} of {count}: {device}",
+        "description": "Choose the room this {type} is in, and its name.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_device": {
+        "title": "Reconfigure {name}",
+        "description": "The name and room of the device. Its other settings are under Configure.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure": {
+        "title": "THEopenHome",
+        "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
+        "data": {
+          "modules": "Modules"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+        }
+      },
+      "pick": {
+        "title": "{type} found",
+        "description": "{count} {type} found on the network and not added yet. Choose the ones to add now. Next you choose the room and name for each, one at a time.",
+        "data": {
+          "devices": "Devices"
+        }
       }
     },
     "abort": {
+      "already_configured": "This device is already added.",
+      "already_in_progress": "This device has been added to the card that is already open.",
+      "not_supported": "This device is not a THEopenHome device.",
+      "no_devices_found": "No THEopenHome devices found that are not added yet. Connect the device to the network; Home Assistant finds it by itself.",
+      "nothing_chosen": "No device was chosen.",
+      "reconfigure_successful": "Saved.",
       "single_instance_allowed": "THEopenHome is already set up."
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
-      "init": {
-        "title": "THEopenHome",
-        "description": "What do you want to change?",
-        "menu_options": {
-          "modules": "Modules (packages to install)",
-          "wallswitch": "Wall Switch (knobs and toggle switches)"
-        }
-      },
       "modules": {
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
@@ -36,15 +79,8 @@
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
         }
       },
-      "wallswitch": {
-        "title": "Wall Switch",
-        "description": "Choose the Wall Switch controller.",
-        "data": {
-          "controller": "Controller"
-        }
-      },
       "ws_slots": {
-        "title": "Wall Switch",
+        "title": "THEwallSwitch",
         "description": "The modules the controller has found, by I2C address (DIP switch). Choose a module to set it up. A new module on the same address takes over the settings."
       },
       "ws_knob": {
@@ -105,11 +141,61 @@
           "t2_high": "Toggle 2: speed for L1",
           "t2_normal": "Toggle 2: speed for L2"
         }
+      },
+      "satellite1": {
+        "title": "{name}",
+        "description": "Settings on the Satellite1. The wake words you can choose are the ones built into its firmware.",
+        "data": {
+          "wake_word": "Wake word",
+          "wake_word_2": "Second wake word",
+          "sensitivity": "Wake word sensitivity",
+          "pipeline": "Assistant",
+          "wake_sound": "Sound when the wake word is heard"
+        }
+      },
+      "assistant": {
+        "title": "The house AI",
+        "description": "Choose \"THEopenHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.",
+        "data": {
+          "agent": "AI agent",
+          "agent_no_control": "AI agent without home control"
+        },
+        "data_description": {
+          "agent": "For example an Ollama conversation agent with the AI tool Device control.",
+          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools."
+        }
+      },
+      "role": {
+        "title": "Role for {name}",
+        "description": "How the assistant talks to the people in this room. It applies straight away. The roles are instructions to the AI, not a lock; turning off home control is a real limit.",
+        "data": {
+          "person": "Who is usually here (name)",
+          "child": "A child",
+          "age": "Age",
+          "roles": "Roles",
+          "instructions": "Own instructions",
+          "control": "May control the house"
+        },
+        "data_description": {
+          "instructions": "For example: Only help Lisa with her studies; never give the answer straight away.",
+          "control": "Off: lights, locks and everything else in the house cannot be controlled from this Satellite1."
+        }
+      },
+      "init": {
+        "title": "{name}",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "modules": "Modules (packages that are installed)",
+          "assistant": "Assistant (the house AI)",
+          "role": "Role (who is in the room and how the assistant talks)",
+          "satellite1": "Voice (wake word, sensitivity, assistant)"
+        }
       }
     },
     "abort": {
-      "no_wallswitch": "No Wall Switch controller found. Add it in Settings → Devices & services first (it shows up as a discovered ESPHome device).",
-      "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address."
+      "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
+      "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
+      "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome."
     }
   },
   "selector": {
@@ -175,6 +261,13 @@
         "position": "Position (L1 and L2 fixed)",
         "flip": "Each flip switches"
       }
+    },
+    "role": {
+      "options": {
+        "child": "Child (simple language, child-friendly)",
+        "homework": "Homework help (never the answer straight away, only hints and questions)",
+        "bedtime": "Bedtime (calm and short)"
+      }
     }
   },
   "issues": {
@@ -206,15 +299,15 @@
       "description": "The configuration check failed after THEopenHome changed configuration.yaml, so it was restored from {backup}. Errors:\n\n{errors}"
     },
     "wallswitch_new_module": {
-      "title": "Wall Switch: new {module} on {address}",
-      "description": "{controller} found a {module} on address {address}. Set it up in Settings → Devices & services → THEopenHome → Configure → Wall Switch."
+      "title": "THEwallSwitch: new {module} on {address}",
+      "description": "{controller} has found a {module} at address {address}. Set it up under Settings → Devices & services → THEopenHome → {controller} → Configure."
     },
     "wallswitch_missing_module": {
-      "title": "Wall Switch: {name} not found",
+      "title": "THEwallSwitch: {name} not found",
       "description": "{controller} no longer finds the module on address {address} ({name}). Check the cable and the DIP switch. The settings are kept until the module is back."
     },
     "wallswitch_toggle_fault": {
-      "title": "Wall Switch: check the wiring of {name}",
+      "title": "THEwallSwitch: check the wiring of {name}",
       "description": "Toggle {toggle} on address {address} has no contact closed, or both. Check the wires to COM, L1 and L2. The toggle switches nothing until it is fixed."
     }
   }

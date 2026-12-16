@@ -9,6 +9,26 @@ TITLE = "THEopenHome"
 
 CONF_MODULES = "modules"
 
+# Config entries: one for the house (packages and modules), one per device.
+CONF_KIND = "kind"
+KIND_HOUSE = "house"
+KIND_WALLSWITCH = "wallswitch"
+KIND_SATELLITE1 = "satellite1"
+HOUSE_UNIQUE_ID = "house"
+
+CONF_MAC = "mac"
+CONF_HOST = "host"
+CONF_PORT = "port"
+CONF_NAME = "name"
+CONF_AREA = "area"
+CONF_SLOTS = "slots"
+# The name and room from the flow still have to be given to the device.
+CONF_APPLY = "apply"
+
+# The house AI agents that THEopenHome's assistant passes questions on to.
+CONF_AGENT = "agent"
+CONF_AGENT_NO_CONTROL = "agent_no_control"
+
 PAYLOAD_DIR = Path(__file__).parent / "payload"
 
 # core is always installed: every other package builds on it.

@@ -69,9 +69,7 @@ async def test_options_flow_removes_module(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "modules"}
-    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "modules"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_MODULES: ["climate"]}
     )

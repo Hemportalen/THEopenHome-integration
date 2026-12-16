@@ -20,7 +20,7 @@ Works on every installation type (OS, Container, Core, Supervised).
 1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/Hemportalen/THEopenHome-integration` with type **Integration**.
    Or use the button: [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Hemportalen&repository=THEopenHome-integration&category=integration)
 2. Download **THEopenHome** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules.
+3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, Satellite1) gets a row of its own below it.
 4. Follow the repairs: fill in `secrets.yaml` if asked, and restart.
 
 Updates show up in HACS. After an update, restart once to get the new integration, and once more when the repair asks you to, to load the updated packages.
@@ -43,13 +43,15 @@ Updates show up in HACS. After an update, restart once to get the new integratio
 
 Devices are found through areas, device classes and labels, so no package names a real device. Each module's README in `/config/packages/theopenhome/<module>/` explains what it needs.
 
-## Wall Switch
+## THEwallSwitch
 
-THEopenHome's [Wall Switch](https://github.com/Hemportalen/THEopenHome/tree/main/Wall%20Switch) is an ESP32 controller with Ethernet (PoE) that reads up to 8 THEsmartKnob and THEtoggleSwitches modules. The integration decides what they do:
+THEopenHome's [THEwallSwitch](https://github.com/Hemportalen/THEopenHome/tree/main/THEwallSwitch) is an ESP32 controller with Ethernet (PoE) that reads up to 8 THEsmartKnob and THEtoggleSwitches modules. The integration decides what they do:
 
-1. Add the controller in **Settings → Devices & services** (it shows up as a discovered ESPHome device).
-2. Open **THEopenHome → Configure → Wall Switch**. Every module the controller has found is listed by its I2C address.
-3. Choose a name, a room and a category for each module, then what it controls.
+1. Connect the controller to the network. **Settings → Devices & services** shows one card, **THEwallSwitch found**, for every controller found (not one card each).
+2. Open the card, choose the controllers to add, then the room and name of each. They are added to ESPHome at the same time.
+3. Each controller gets its own row under **THEopenHome**. Its **Configure** lists every module it has found by I2C address; choose a name, a room and a category for each module, then what it controls. **Reconfigure** changes the controller's name and room.
+
+Controllers already added in ESPHome can be added with **Add entry** on the THEopenHome page. Settings made in version 0.2 (under THEopenHome → Configure) move to the controller's own row by themselves.
 
 | THEsmartKnob | Turn | Press |
 |---|---|---|
@@ -81,6 +83,32 @@ On/Off and Lighting can also switch on every flip, wherever the toggle points.
 - Each module becomes its own device in the room you choose. Entities that do not fit the module are hidden.
 - **Settings → Repairs** tells you about a module that is not set up yet, a module that has gone missing and a toggle with a wiring fault.
 - Locks and the alarm are deliberately not categories: a switch on the wall should not unlock the door.
+
+## Satellite1
+
+The [Satellite1](https://futureproofhomes.net) from FutureProofHomes is the voice assistant's ears in each room. ESPHome talks to it; THEopenHome gives it a row and its settings:
+
+1. Connect the Satellite1 to the network. **Settings → Devices & services** shows one card, **Satellite1 found**, for every Satellite1 found.
+2. Open the card, choose the ones to add, then the room and name of each.
+3. **Configure** on its row: wake word, wake word sensitivity, assistant and the sound when the wake word is heard. They are read from and set on the device. **Reconfigure** changes the name and room.
+
+Firmware updates show up under **Settings → Updates**, from the Satellite1's own firmware.
+
+### Roles per room
+
+Each Satellite1 can have a role, so the assistant knows who it is talking to. **Configure → Role** on its row:
+
+- **Who is usually here** (a name), **a child** and **age**.
+- **Roles:** *Child* (simple language, child-friendly), *Homework help* (never the answer straight away, only hints and questions), *Bedtime* (calm and short).
+- **Own instructions**, for example "Only help Lisa with her studies".
+- **May control the house:** off means nothing in the house can be controlled from this Satellite1.
+
+It applies straight away. To use it:
+
+1. **THEopenHome → Configure → Assistant:** choose the house AI agent (for example an Ollama conversation agent with the AI tool *Device control*), and an agent without AI tools for Satellite1s that may not control the house.
+2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. Keep *Prefer handling commands locally* on.
+
+THEopenHome passes each question on to the chosen agent, with the room's role added to that agent's own instructions. The roles are instructions to the AI, not a lock: a local model mostly follows them, but not always. Turning off home control is a real limit.
 
 ## Things to know
 

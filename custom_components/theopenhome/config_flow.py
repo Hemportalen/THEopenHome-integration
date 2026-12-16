@@ -8,15 +8,21 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.config_entries import (
+    SOURCE_INTEGRATION_DISCOVERY,
+    SOURCE_ZEROCONF,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.helpers.selector import (
     AreaSelector,
     BooleanSelector,
+    ConversationAgentSelector,
+    ConversationAgentSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -26,11 +32,48 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
 )
 
-from .const import CONF_MODULES, DEFAULT_MODULES, DOMAIN, OPTIONAL_MODULES, TITLE
+from .const import (
+    CONF_AGENT,
+    CONF_AGENT_NO_CONTROL,
+    CONF_APPLY,
+    CONF_AREA,
+    CONF_HOST,
+    CONF_KIND,
+    CONF_MAC,
+    CONF_MODULES,
+    CONF_NAME,
+    CONF_PORT,
+    CONF_SLOTS,
+    DEFAULT_MODULES,
+    DOMAIN,
+    HOUSE_UNIQUE_ID,
+    KIND_HOUSE,
+    KIND_SATELLITE1,
+    KIND_WALLSWITCH,
+    OPTIONAL_MODULES,
+    TITLE,
+)
+from . import roles, satellite1
+from .devices import (
+    DEVICE_TYPES,
+    ESPHOME_PORT,
+    DeviceType,
+    async_add_to_esphome,
+    async_apply_name_and_area,
+    device_for_mac,
+    device_type_for_project,
+    entry_kind,
+    forget,
+    house_entry,
+    mac_from_txt,
+    pending,
+    registry_devices,
+    remember,
+)
 from .wallswitch import (
-    CONF_WALLSWITCH,
     DEFAULT_STEP,
     HELD_NONE,
     KNOB_CATEGORIES,
@@ -41,7 +84,6 @@ from .wallswitch import (
     TOGGLE_CATEGORIES,
     async_find_controllers,
     async_find_slots,
-    get_settings,
     module_type,
     slot_address,
 )
@@ -75,23 +117,295 @@ def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Set up THEopenHome."""
+    """Set up the house, or add THEopenHome devices.
+
+    Devices of one type found on the network share one card: the first
+    discovery shows it, later ones join it (see devices.py).
+    """
 
     VERSION = 1
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Let the user choose which modules to install."""
+    def __init__(self) -> None:
+        self._dtype: DeviceType | None = None
+        self._chosen: list[str] = []
+        self._index = 0
+        self._found: dict[str, dict[str, Any]] = {}
+        self._added: list[dict[str, Any]] = []
+
+    # -- The house ----------------------------------------------------------
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """First the house (modules); after that, add devices."""
+        if house_entry(self.hass) is not None:
+            return await self.async_step_add()
         if user_input is not None:
-            return self.async_create_entry(title=TITLE, data={}, options=_clean(user_input))
+            await self.async_set_unique_id(HOUSE_UNIQUE_ID)
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title=TITLE, data={CONF_KIND: KIND_HOUSE}, options=_clean(user_input)
+            )
         return self.async_show_form(step_id="user", data_schema=_schema(DEFAULT_MODULES))
+
+    async def async_step_add(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Add by hand: the devices Home Assistant knows about and that are not added yet."""
+        kinds = [k for k, dtype in DEVICE_TYPES.items() if self._candidates(dtype)]
+        if not kinds:
+            return self.async_abort(reason="no_devices_found")
+        if len(kinds) == 1 or user_input is not None:
+            self._dtype = DEVICE_TYPES[user_input["kind"] if user_input else kinds[0]]
+            return await self.async_step_found()
+        return self.async_show_form(
+            step_id="add",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("kind"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[{"value": k, "label": DEVICE_TYPES[k].label} for k in kinds],
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    )
+                }
+            ),
+        )
+
+    # -- Found on the network ------------------------------------------------
+
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
+        """An ESPHome device announced itself; is it one of ours?"""
+        props = discovery_info.properties
+        dtype = device_type_for_project(str(props.get("project_name", "")))
+        mac = mac_from_txt(props.get("mac"))
+        if dtype is None or mac is None:
+            return self.async_abort(reason="not_supported")
+        for entry in self._async_current_entries(include_ignore=False):
+            if entry.unique_id == mac:
+                if entry.data.get(CONF_HOST) != discovery_info.host:
+                    self.hass.config_entries.async_update_entry(
+                        entry, data={**entry.data, CONF_HOST: discovery_info.host}
+                    )
+                return self.async_abort(reason="already_configured")
+        remember(
+            self.hass,
+            dtype.kind,
+            {
+                CONF_MAC: mac,
+                CONF_HOST: discovery_info.host,
+                CONF_PORT: discovery_info.port or ESPHOME_PORT,
+                CONF_NAME: str(props.get("friendly_name") or discovery_info.name.split(".")[0]),
+            },
+        )
+        return await self._async_group(dtype)
+
+    async def async_step_integration_discovery(self, discovery_info: dict[str, Any]) -> ConfigFlowResult:
+        """Started by THEopenHome itself when found devices are left after a flow."""
+        dtype = DEVICE_TYPES.get(discovery_info.get(CONF_KIND, ""))
+        if dtype is None:
+            return self.async_abort(reason="not_supported")
+        return await self._async_group(dtype)
+
+    async def _async_group(self, dtype: DeviceType) -> ConfigFlowResult:
+        """Join the card for this type if there is one, else become it."""
+        for flow in self._async_in_progress(include_uninitialized=True):
+            if flow["flow_id"] != self.flow_id and flow["context"].get(CONF_KIND) == dtype.kind:
+                _update_count(flow["context"], dtype, len(pending(self.hass, dtype.kind)))
+                return self.async_abort(reason="already_in_progress")
+        if not self._candidates(dtype):
+            return self.async_abort(reason="already_configured")
+        self._dtype = dtype
+        self.context[CONF_KIND] = dtype.kind
+        _update_count(self.context, dtype, len(pending(self.hass, dtype.kind)))
+        return await self.async_step_found()
+
+    def _candidates(self, dtype: DeviceType) -> dict[str, dict[str, Any]]:
+        """Found and not added: from the network, and from ESPHome's devices."""
+        added = {entry.unique_id for entry in self._async_current_entries()}
+        found = dict(pending(self.hass, dtype.kind))
+        for mac, device in registry_devices(self.hass, dtype).items():
+            if mac not in added and mac not in found:
+                found[mac] = {CONF_MAC: mac, CONF_NAME: device.name_by_user or device.name or dtype.label}
+        return {mac: info for mac, info in found.items() if mac not in added}
+
+    async def async_step_found(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The card. It has no fields, because more devices can join it while it waits."""
+        assert self._dtype is not None
+        if user_input is not None or self.source not in (SOURCE_ZEROCONF, SOURCE_INTEGRATION_DISCOVERY):
+            return await self.async_step_pick()
+        return self.async_show_form(
+            step_id="found", data_schema=vol.Schema({}), description_placeholders={"type": self._dtype.label}
+        )
+
+    async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Every device of this type found now: which to add."""
+        assert self._dtype is not None
+        if user_input is None:
+            self._found = self._candidates(self._dtype)
+            if not self._found:
+                return self.async_abort(reason="already_configured")
+        if user_input is not None:
+            self._chosen = [mac for mac in user_input.get("devices", []) if mac in self._found]
+            if not self._chosen:
+                return self.async_abort(reason="nothing_chosen")
+            self._index = 0
+            return await self.async_step_device()
+        options = [
+            {"value": mac, "label": _label(info)} for mac, info in sorted(self._found.items(), key=lambda i: _label(i[1]))
+        ]
+        return self.async_show_form(
+            step_id="pick",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("devices", default=list(self._found)): SelectSelector(
+                        SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
+                    )
+                }
+            ),
+            description_placeholders={"type": self._dtype.label, "count": str(len(self._found))},
+        )
+
+    async def async_step_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Room and name, one device at a time."""
+        assert self._dtype is not None
+        mac = self._chosen[self._index]
+        info = self._found[mac]
+        if user_input is not None:
+            self._added.append(
+                {
+                    **info,
+                    CONF_KIND: self._dtype.kind,
+                    CONF_NAME: user_input[CONF_NAME],
+                    CONF_AREA: user_input.get(CONF_AREA),
+                }
+            )
+            self._index += 1
+            if self._index < len(self._chosen):
+                return await self.async_step_device()
+            return await self._async_finish()
+        return self.async_show_form(
+            step_id="device",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_NAME, default=info.get(CONF_NAME) or self._dtype.label): TextSelector(),
+                    vol.Optional(CONF_AREA): AreaSelector(),
+                }
+            ),
+            description_placeholders={
+                "type": self._dtype.label,
+                "device": _label(info),
+                "number": str(self._index + 1),
+                "count": str(len(self._chosen)),
+            },
+        )
+
+    async def _async_finish(self) -> ConfigFlowResult:
+        """Add every chosen device: the last one ends this flow."""
+        assert self._dtype is not None
+        *others, last = self._added
+        for info in self._added:
+            await async_add_to_esphome(self.hass, info)
+        for info in others:
+            await self.hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": SOURCE_ADD_DEVICE}, data=info
+            )
+        for info in self._added:
+            forget(self.hass, self._dtype.kind, info[CONF_MAC])
+        if pending(self.hass, self._dtype.kind):
+            _show_again_later(self.hass, self._dtype.kind)
+        await self.async_set_unique_id(last[CONF_MAC], raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(**_entry_args(last))
+
+    async def async_step_add_device(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """Add one device without asking (the other devices of a card, and moved settings)."""
+        await self.async_set_unique_id(data[CONF_MAC], raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(**_entry_args(data))
+
+    # -- Reconfigure ---------------------------------------------------------
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The house: its modules. A device: its name and room."""
+        entry = self._get_reconfigure_entry()
+        if entry_kind(entry) == KIND_HOUSE:
+            if user_input is not None:
+                return self.async_update_reload_and_abort(entry, options={**entry.options, **_clean(user_input)})
+            current = entry.options.get(CONF_MODULES, DEFAULT_MODULES)
+            return self.async_show_form(step_id="reconfigure", data_schema=_schema(current))
+
+        mac = entry.data[CONF_MAC]
+        device = device_for_mac(self.hass, mac)
+        if user_input is not None:
+            name = user_input[CONF_NAME]
+            async_apply_name_and_area(self.hass, mac, name, user_input.get(CONF_AREA))
+            return self.async_update_reload_and_abort(
+                entry,
+                title=name,
+                data={**entry.data, CONF_NAME: name, CONF_AREA: user_input.get(CONF_AREA), CONF_APPLY: False},
+            )
+        name = (device.name_by_user or device.name) if device else entry.title
+        area = device.area_id if device else entry.data.get(CONF_AREA)
+        return self.async_show_form(
+            step_id="reconfigure_device",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_NAME, default=name or entry.title): TextSelector(),
+                    vol.Optional(CONF_AREA, description=_suggest(area)): AreaSelector(),
+                }
+            ),
+            description_placeholders={"name": entry.title},
+        )
+
+    async def async_step_reconfigure_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self.async_step_reconfigure(user_input)
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Return the options flow."""
         return TheOpenHomeOptionsFlow()
+
+
+SOURCE_ADD_DEVICE = "add_device"
+
+
+def _label(info: dict[str, Any]) -> str:
+    name = info.get(CONF_NAME) or info[CONF_MAC]
+    host = info.get(CONF_HOST)
+    return f"{name} ({host})" if host else str(name)
+
+
+def _update_count(context: dict[str, Any], dtype: DeviceType, count: int) -> None:
+    """The card's title: "THEwallSwitch (3)"."""
+    context["title_placeholders"] = {"name": f"{dtype.label} ({max(count, 1)})"}
+
+
+def _entry_args(info: dict[str, Any]) -> dict[str, Any]:
+    data = {
+        CONF_KIND: info[CONF_KIND],
+        CONF_MAC: info[CONF_MAC],
+        CONF_NAME: info.get(CONF_NAME),
+        CONF_AREA: info.get(CONF_AREA),
+        CONF_APPLY: CONF_SLOTS not in info,
+    }
+    if info.get(CONF_HOST):
+        data[CONF_HOST] = info[CONF_HOST]
+    title = info.get(CONF_NAME) or DEVICE_TYPES[info[CONF_KIND]].label
+    options = {CONF_SLOTS: info.get(CONF_SLOTS, {})} if info[CONF_KIND] == KIND_WALLSWITCH else {}
+    return {"title": title, "data": data, "options": options}
+
+
+@callback
+def _show_again_later(hass: HomeAssistant, kind: str) -> None:
+    """Devices that were found but not chosen get their card back."""
+
+    @callback
+    def _start(_now: Any) -> None:
+        hass.async_create_task(
+            hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY}, data={CONF_KIND: kind}
+            )
+        )
+
+    async_call_later(hass, 1, _start)
 
 
 def _select(options: list[str], key: str) -> SelectSelector:
@@ -115,7 +429,7 @@ def _percent(minimum: int = 0) -> NumberSelector:
 
 
 class TheOpenHomeOptionsFlow(OptionsFlow):
-    """Change the installed modules, or set up the Wall Switch modules."""
+    """The house: its modules. A THEwallSwitch: what each of its modules does. A Satellite1: its voice settings."""
 
     def __init__(self) -> None:
         self._ws: dict[str, dict[str, dict[str, Any]]] | None = None
@@ -124,8 +438,106 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         self._draft: dict[str, Any] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose what to change."""
-        return self.async_show_menu(step_id="init", menu_options=["modules", "wallswitch"])
+        kind = entry_kind(self.config_entry)
+        if kind == KIND_WALLSWITCH:
+            return await self.async_step_wallswitch()
+        if kind == KIND_SATELLITE1:
+            options = ["role", "satellite1"]
+        else:
+            options = ["modules", "assistant"]
+        return self.async_show_menu(
+            step_id="init", menu_options=options, description_placeholders={"name": self.config_entry.title}
+        )
+
+    # ------------------------------------------------------------ The house AI
+
+    async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The AI agents THEopenHome's assistant passes questions on to."""
+        options = self.config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **options,
+                    CONF_AGENT: user_input.get(CONF_AGENT),
+                    CONF_AGENT_NO_CONTROL: user_input.get(CONF_AGENT_NO_CONTROL),
+                }
+            )
+        agents = ConversationAgentSelector(ConversationAgentSelectorConfig())
+        return self.async_show_form(
+            step_id="assistant",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_AGENT, description=_suggest(options.get(CONF_AGENT))): agents,
+                    vol.Optional(CONF_AGENT_NO_CONTROL, description=_suggest(options.get(CONF_AGENT_NO_CONTROL))): agents,
+                }
+            ),
+        )
+
+    # ------------------------------------------------------------ Satellite1 role
+
+    async def async_step_role(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Who is in the room, and how the assistant should talk to them. Applies at once."""
+        current = roles.role_settings(dict(self.config_entry.options))
+        if user_input is not None:
+            role = {
+                roles.CONF_PERSON: (user_input.get(roles.CONF_PERSON) or "").strip(),
+                roles.CONF_CHILD: user_input.get(roles.CONF_CHILD, False),
+                roles.CONF_AGE: user_input.get(roles.CONF_AGE),
+                roles.CONF_ROLES: [r for r in roles.ROLES if r in user_input.get(roles.CONF_ROLES, [])],
+                roles.CONF_INSTRUCTIONS: (user_input.get(roles.CONF_INSTRUCTIONS) or "").strip(),
+                roles.CONF_CONTROL: user_input.get(roles.CONF_CONTROL, True),
+            }
+            return self.async_create_entry(data={**self.config_entry.options, roles.CONF_ROLE: role})
+        schema = vol.Schema(
+            {
+                vol.Optional(roles.CONF_PERSON, description=_suggest(current[roles.CONF_PERSON])): TextSelector(),
+                vol.Required(roles.CONF_CHILD, default=current[roles.CONF_CHILD]): BooleanSelector(),
+                vol.Optional(roles.CONF_AGE, description=_suggest(current[roles.CONF_AGE])): NumberSelector(
+                    NumberSelectorConfig(min=2, max=18, step=1, mode=NumberSelectorMode.BOX)
+                ),
+                vol.Optional(roles.CONF_ROLES, default=current[roles.CONF_ROLES]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(roles.ROLES), multiple=True, mode=SelectSelectorMode.LIST, translation_key="role"
+                    )
+                ),
+                vol.Optional(roles.CONF_INSTRUCTIONS, description=_suggest(current[roles.CONF_INSTRUCTIONS])): TextSelector(
+                    TextSelectorConfig(multiline=True)
+                ),
+                vol.Required(roles.CONF_CONTROL, default=current[roles.CONF_CONTROL]): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="role", data_schema=schema, description_placeholders={"name": self.config_entry.title}
+        )
+
+    # ------------------------------------------------------------ Satellite1
+
+    async def async_step_satellite1(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Wake word, sensitivity, assistant and wake sound, read from and set on the device."""
+        entities = satellite1.find_entities(self.hass, self.config_entry.data[CONF_MAC])
+        values = satellite1.current_values(self.hass, entities)
+        if not values:
+            return self.async_abort(reason="satellite1_offline")
+        if user_input is not None:
+            await satellite1.async_apply(self.hass, entities, user_input)
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        fields: dict[Any, Any] = {}
+        for setting in (
+            satellite1.SETTING_WAKE_WORD,
+            satellite1.SETTING_WAKE_WORD_2,
+            satellite1.SETTING_SENSITIVITY,
+            satellite1.SETTING_PIPELINE,
+        ):
+            if setting in values:
+                current, options = values[setting]
+                fields[vol.Required(setting, default=current)] = SelectSelector(
+                    SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+                )
+        if satellite1.SETTING_WAKE_SOUND in values:
+            fields[vol.Required(satellite1.SETTING_WAKE_SOUND, default=values[satellite1.SETTING_WAKE_SOUND][0])] = BooleanSelector()
+        return self.async_show_form(
+            step_id="satellite1", data_schema=vol.Schema(fields), description_placeholders={"name": self.config_entry.title}
+        )
 
     async def async_step_modules(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the module list."""
@@ -134,11 +546,11 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         current = self.config_entry.options.get(CONF_MODULES, DEFAULT_MODULES)
         return self.async_show_form(step_id="modules", data_schema=_schema(current))
 
-    # ------------------------------------------------------------ Wall Switch
+    # ------------------------------------------------------------ THEwallSwitch
 
     def _settings(self) -> dict[str, dict[str, dict[str, Any]]]:
         if self._ws is None:
-            self._ws = deepcopy(get_settings(self.config_entry))
+            self._ws = {self._controller or "": deepcopy(self.config_entry.options.get(CONF_SLOTS, {}))}
         return self._ws
 
     def _slot_settings(self) -> dict[str, Any]:
@@ -154,29 +566,12 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         return MENU_TEXT.get(language, MENU_TEXT["en"])[key]
 
     async def async_step_wallswitch(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose the controller (only asked when there is more than one)."""
-        controllers = async_find_controllers(self.hass)
-        if not controllers:
+        """This entry's controller."""
+        device = device_for_mac(self.hass, self.config_entry.data[CONF_MAC])
+        if device is None or device.id not in async_find_controllers(self.hass):
             return self.async_abort(reason="no_wallswitch")
-        if user_input is not None:
-            self._controller = user_input["controller"]
-            return await self.async_step_ws_slots()
-        if len(controllers) == 1:
-            self._controller = next(iter(controllers))
-            return await self.async_step_ws_slots()
-        return self.async_show_form(
-            step_id="wallswitch",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("controller"): SelectSelector(
-                        SelectSelectorConfig(
-                            options=[{"value": k, "label": v} for k, v in controllers.items()],
-                            mode=SelectSelectorMode.LIST,
-                        )
-                    )
-                }
-            ),
-        )
+        self._controller = device.id
+        return await self.async_step_ws_slots()
 
     async def async_step_ws_slots(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The modules on the controller: one menu entry per module."""
@@ -198,8 +593,9 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         return self.async_show_menu(step_id="ws_slots", menu_options=menu)
 
     async def async_step_ws_save(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Store the Wall Switch settings."""
-        return self.async_create_entry(data={**self.config_entry.options, CONF_WALLSWITCH: self._settings()})
+        """Store the THEwallSwitch settings."""
+        slots = self._settings().get(self._controller or "", {})
+        return self.async_create_entry(data={**self.config_entry.options, CONF_SLOTS: slots})
 
     async def _open_slot(self, slot: int) -> ConfigFlowResult:
         self._slot = slot

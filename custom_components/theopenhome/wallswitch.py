@@ -1,6 +1,6 @@
-"""Wall Switch: turns THEsmartKnob and THEtoggleSwitches events into actions.
+"""THEwallSwitch: turns THEsmartKnob and THEtoggleSwitches events into actions.
 
-The Wall Switch controller (ESPHome) reports one sub-device per I2C address
+The THEwallSwitch controller (ESPHome) reports one sub-device per I2C address
 ("Slot 1 (0x36)" .. "Slot 8 (0x3D)") with the same entities on each:
 
     Module (text sensor)  THEsmartKnob / THEtoggleSwitches / empty / unknown
@@ -8,10 +8,11 @@ The Wall Switch controller (ESPHome) reports one sub-device per I2C address
     Rotation (event)      cw, ccw, held_cw, held_ccw
     Toggle 1/2 (event)    l1, l2, fault
 
-The user's choice per slot (name, room, category, target) is stored in the
-THEopenHome config entry's options under "wallswitch", keyed by the
-controller's device id and the slot number. A replacement module set to the
-same DIP address therefore keeps the settings.
+Each controller is its own THEopenHome config entry (kind "wallswitch",
+unique ID = the controller's MAC). The user's choice per slot (name, room,
+category, target) is stored in that entry's options under "slots", keyed by
+the slot number. A replacement module set to the same DIP address therefore
+keeps the settings.
 """
 
 from __future__ import annotations
@@ -36,14 +37,16 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
-from .const import DOMAIN
+from .const import CONF_KIND, CONF_MAC, CONF_SLOTS, DOMAIN, KIND_WALLSWITCH
 
 _LOGGER = logging.getLogger(__name__)
 
 CONF_WALLSWITCH = "wallswitch"
 
 MANUFACTURER = "THEopenHome"
-MODEL = "Wall Switch"
+MODEL = "THEwallSwitch"
+# Firmware built before the rename reports the old model name.
+MODELS = (MODEL, "Wall Switch")
 NUM_SLOTS = 8
 BASE_ADDRESS = 0x36
 
@@ -126,11 +129,11 @@ class SlotInfo:
 
 @callback
 def async_find_controllers(hass: HomeAssistant) -> dict[str, str]:
-    """Return {device_id: name} of every Wall Switch controller."""
+    """Return {device_id: name} of every THEwallSwitch controller."""
     return {
         device.id: device.name_by_user or device.name or device.id
         for device in dr.async_get(hass).devices.values()
-        if device.manufacturer == MANUFACTURER and device.model == MODEL
+        if device.manufacturer == MANUFACTURER and device.model in MODELS
     }
 
 
@@ -166,8 +169,22 @@ def module_type(hass: HomeAssistant, info: SlotInfo) -> str | None:
     return state.state
 
 
-def get_settings(entry: ConfigEntry) -> dict[str, dict[str, dict[str, Any]]]:
-    """The stored Wall Switch settings: {controller_id: {slot: settings}}."""
+def get_settings(hass: HomeAssistant) -> dict[str, dict[str, dict[str, Any]]]:
+    """The stored settings of every controller entry: {controller device id: {slot: settings}}."""
+    settings: dict[str, dict[str, dict[str, Any]]] = {}
+    for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False, include_disabled=False):
+        if entry.data.get(CONF_KIND) != KIND_WALLSWITCH:
+            continue
+        device = dr.async_get(hass).async_get_device(
+            connections={(dr.CONNECTION_NETWORK_MAC, entry.data[CONF_MAC])}
+        )
+        if device is not None:
+            settings[device.id] = entry.options.get(CONF_SLOTS, {})
+    return settings
+
+
+def legacy_settings(entry: ConfigEntry) -> dict[str, dict[str, dict[str, Any]]]:
+    """Settings stored on the house entry before each controller had its own entry."""
     return entry.options.get(CONF_WALLSWITCH, {})
 
 
@@ -176,11 +193,10 @@ def _clamp(value: float, low: float, high: float) -> float:
 
 
 class WallSwitchManager:
-    """Listens to the Wall Switch events and runs the chosen actions."""
+    """Listens to the THEwallSwitch events and runs the chosen actions."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self.entry = entry
         self.slots: dict[tuple[str, int], SlotInfo] = {}
         self._by_entity: dict[str, tuple[SlotInfo, str]] = {}
         self._unsubs: list[Callable[[], None]] = []
@@ -251,7 +267,7 @@ class WallSwitchManager:
     # ------------------------------------------------------------ settings
 
     def settings_for(self, info: SlotInfo) -> dict[str, Any] | None:
-        return get_settings(self.entry).get(info.controller_id, {}).get(str(info.slot))
+        return get_settings(self.hass).get(info.controller_id, {}).get(str(info.slot))
 
     @callback
     def _apply_slot(self, info: SlotInfo) -> None:
@@ -431,7 +447,7 @@ class WallSwitchManager:
 
     @callback
     def _call(self, domain: str, service: str, data: dict[str, Any]) -> None:
-        _LOGGER.debug("Wall Switch: %s.%s %s", domain, service, data)
+        _LOGGER.debug("THEwallSwitch: %s.%s %s", domain, service, data)
         self.hass.async_create_task(
             self.hass.services.async_call(domain, service, data, blocking=False),
             eager_start=True,

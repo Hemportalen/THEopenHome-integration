@@ -1,4 +1,4 @@
-"""Tests for Wall Switch: discovery, actions, repairs and the options flow."""
+"""Tests for THEwallSwitch: discovery, actions, repairs and the options flow."""
 
 from datetime import timedelta
 from pathlib import Path
@@ -19,24 +19,26 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
 
+MAC = "aa:bb:cc:dd:ee:01"
 ROLES = {"module": "Module", "button": "Button", "rotation": "Rotation", "toggle_1": "Toggle 1", "toggle_2": "Toggle 2"}
 DOMAIN_OF = {"module": "sensor", "button": "event", "rotation": "event", "toggle_1": "event", "toggle_2": "event"}
 
 
 class FakeController:
-    """Registers a Wall Switch controller the way ESPHome would."""
+    """Registers a THEwallSwitch controller the way ESPHome would."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, model: str = "THEwallSwitch") -> None:
         self.hass = hass
-        self.esphome = MockConfigEntry(domain="esphome", title="Wall Switch")
+        self.esphome = MockConfigEntry(domain="esphome", title="THEwallSwitch")
         self.esphome.add_to_hass(hass)
         dev_reg = dr.async_get(hass)
         self.device = dev_reg.async_get_or_create(
             config_entry_id=self.esphome.entry_id,
             identifiers={("esphome", "ctrl")},
+            connections={(dr.CONNECTION_NETWORK_MAC, MAC)},
             manufacturer="THEopenHome",
-            model="Wall Switch",
-            name="Wall Switch a1b2c3",
+            model=model,
+            name="THEwallSwitch a1b2c3",
         )
         self.entities: dict[int, dict[str, str]] = {}
         self.devices: dict[int, str] = {}
@@ -221,11 +223,17 @@ async def test_names_rooms_hidden_entities_and_issues(hass: HomeAssistant, contr
     assert issues.async_get_issue(DOMAIN, f"wallswitch_missing_{ctrl}_1") is None
 
 
+def _controller_entry(hass: HomeAssistant) -> MockConfigEntry:
+    entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.data.get("kind") == "wallswitch"]
+    assert len(entries) == 1
+    return entries[0]
+
+
 async def test_options_flow_sets_up_modules(hass: HomeAssistant, controller: FakeController) -> None:
-    entry = await _setup(hass, {})
+    house = await _setup(hass, {controller.device.id: {}})
+    entry = _controller_entry(hass)
     flow = hass.config_entries.options
     result = await flow.async_init(entry.entry_id)
-    result = await flow.async_configure(result["flow_id"], {"next_step_id": "wallswitch"})
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "ws_slots"
     assert set(result["menu_options"]) == {"ws_slot_1", "ws_slot_2", "ws_save"}
@@ -264,7 +272,7 @@ async def test_options_flow_sets_up_modules(hass: HomeAssistant, controller: Fak
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    saved = entry.options["wallswitch"][controller.device.id]
+    saved = entry.options["slots"]
     assert saved["1"]["entity"] == "media_player.vardagsrum"
     assert saved["1"]["step"] == "fine"
     assert saved["2"]["toggles"][0] == {
@@ -275,15 +283,24 @@ async def test_options_flow_sets_up_modules(hass: HomeAssistant, controller: Fak
         "entity_b": "scene.stark",
     }
     assert saved["2"]["toggles"][1]["category"] == "event"
-    assert entry.options[CONF_MODULES] == []
+    assert house.options[CONF_MODULES] == []
     # Settings apply without a reload: the new-module repairs are gone.
     issues = ir.async_get(hass)
     assert issues.async_get_issue(DOMAIN, f"wallswitch_new_{controller.device.id}_2") is None
 
 
 async def test_options_flow_without_controller(hass: HomeAssistant) -> None:
-    entry = await _setup(hass, {})
+    await _setup(hass, {})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=MAC, data={"kind": "wallswitch", "mac": MAC, "name": "Hall"})
+    entry.add_to_hass(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "wallswitch"})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_wallswitch"
+
+
+async def test_controller_with_old_model_name(hass: HomeAssistant) -> None:
+    """Firmware built before the rename reports "Wall Switch" and is still found."""
+    from custom_components.theopenhome.wallswitch import async_find_controllers
+
+    old = FakeController(hass, model="Wall Switch")
+    assert old.device.id in async_find_controllers(hass)
