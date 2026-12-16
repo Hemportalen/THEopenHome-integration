@@ -152,6 +152,44 @@
           "pipeline": "Assistant",
           "wake_sound": "Sound when the wake word is heard"
         }
+      },
+      "assistant": {
+        "title": "The house AI",
+        "description": "Choose \"THEopenHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.",
+        "data": {
+          "agent": "AI agent",
+          "agent_no_control": "AI agent without home control"
+        },
+        "data_description": {
+          "agent": "For example an Ollama conversation agent with the AI tool Device control.",
+          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools."
+        }
+      },
+      "role": {
+        "title": "Role for {name}",
+        "description": "How the assistant talks to the people in this room. It applies straight away. The roles are instructions to the AI, not a lock; turning off home control is a real limit.",
+        "data": {
+          "person": "Who is usually here (name)",
+          "child": "A child",
+          "age": "Age",
+          "roles": "Roles",
+          "instructions": "Own instructions",
+          "control": "May control the house"
+        },
+        "data_description": {
+          "instructions": "For example: Only help Lisa with her studies; never give the answer straight away.",
+          "control": "Off: lights, locks and everything else in the house cannot be controlled from this Satellite1."
+        }
+      },
+      "init": {
+        "title": "{name}",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "modules": "Modules (packages that are installed)",
+          "assistant": "Assistant (the house AI)",
+          "role": "Role (who is in the room and how the assistant talks)",
+          "satellite1": "Voice (wake word, sensitivity, assistant)"
+        }
       }
     },
     "abort": {
@@ -222,6 +260,13 @@
       "options": {
         "position": "Position (L1 and L2 fixed)",
         "flip": "Each flip switches"
+      }
+    },
+    "role": {
+      "options": {
+        "child": "Child (simple language, child-friendly)",
+        "homework": "Homework help (never the answer straight away, only hints and questions)",
+        "bedtime": "Bedtime (calm and short)"
       }
     }
   },

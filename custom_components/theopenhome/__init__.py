@@ -17,6 +17,7 @@ import logging
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -49,6 +50,7 @@ from .devices import async_apply_name_and_area, async_link_device, device_for_ma
 from .wallswitch import CONF_WALLSWITCH, WallSwitchManager, legacy_settings
 
 DATA_MANAGER = "wallswitch_manager"
+HOUSE_PLATFORMS = [Platform.CONVERSATION]
 DATA_USERS = "manager_users"
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,6 +94,7 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _async_move_wallswitch_settings(hass, entry)
 
     hass.data[DOMAIN][entry.entry_id] = {"modules": modules}
+    await hass.config_entries.async_forward_entry_setups(entry, HOUSE_PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
@@ -135,7 +138,9 @@ def _apply_once(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry. There are no platforms to unload."""
+    """Unload a config entry. Only the house has a platform: the assistant."""
+    if entry_kind(entry) == KIND_HOUSE and not await hass.config_entries.async_unload_platforms(entry, HOUSE_PLATFORMS):
+        return False
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     _stop_manager(hass, entry)
     return True

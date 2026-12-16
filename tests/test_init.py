@@ -68,7 +68,8 @@ async def test_options_flow_removes_module(hass: HomeAssistant) -> None:
     assert (config_dir / "packages/theopenhome/energy").is_dir()
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["step_id"] == "modules"
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "modules"})
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_MODULES: ["climate"]}
     )

@@ -152,6 +152,44 @@
           "pipeline": "Assistent",
           "wake_sound": "Ljud när wakeword hörs"
         }
+      },
+      "assistant": {
+        "title": "Husets AI",
+        "description": "Välj \"THEopenHome\" som konversationsagent i den assistent som dina Satellite1 använder (Inställningar → Röstassistenter). Den skickar varje fråga vidare till AI:n du väljer här, med rollen för rummet frågan kom från.",
+        "data": {
+          "agent": "AI-agent",
+          "agent_no_control": "AI-agent utan hemstyrning"
+        },
+        "data_description": {
+          "agent": "Till exempel en Ollama-konversationsagent med AI-verktyget Enhetsstyrning.",
+          "agent_no_control": "Används av en Satellite1 som inte får styra huset. En agent utan AI-verktyg."
+        }
+      },
+      "role": {
+        "title": "Roll för {name}",
+        "description": "Hur assistenten pratar med dem som är i rummet. Ändringen gäller direkt. Rollerna är instruktioner till AI:n, inte ett lås; att stänga av hemstyrning är en riktig spärr.",
+        "data": {
+          "person": "Vem som brukar vara här (namn)",
+          "child": "Ett barn",
+          "age": "Ålder",
+          "roles": "Roller",
+          "instructions": "Egna instruktioner",
+          "control": "Får styra huset"
+        },
+        "data_description": {
+          "instructions": "Till exempel: Hjälp bara Lisa med hennes studier, ge aldrig svaret direkt.",
+          "control": "Av: lampor, lås och allt annat i huset går inte att styra från den här Satellite1."
+        }
+      },
+      "init": {
+        "title": "{name}",
+        "description": "Vad vill du ändra?",
+        "menu_options": {
+          "modules": "Moduler (paket som installeras)",
+          "assistant": "Assistent (husets AI)",
+          "role": "Roll (vem som är i rummet och hur assistenten pratar)",
+          "satellite1": "Röst (wakeword, känslighet, assistent)"
+        }
       }
     },
     "abort": {
@@ -222,6 +260,13 @@
       "options": {
         "position": "Läge (L1 och L2 fasta)",
         "flip": "Varje omslag växlar"
+      }
+    },
+    "role": {
+      "options": {
+        "child": "Barn (enkelt språk, barnvänligt)",
+        "homework": "Läxhjälp (aldrig svaret direkt, bara ledtrådar och frågor)",
+        "bedtime": "Godnatt (lugnt och kort)"
       }
     }
   },

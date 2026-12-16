@@ -25,6 +25,10 @@ CONF_SLOTS = "slots"
 # The name and room from the flow still have to be given to the device.
 CONF_APPLY = "apply"
 
+# The house AI agents that THEopenHome's assistant passes questions on to.
+CONF_AGENT = "agent"
+CONF_AGENT_NO_CONTROL = "agent_no_control"
+
 PAYLOAD_DIR = Path(__file__).parent / "payload"
 
 # core is always installed: every other package builds on it.

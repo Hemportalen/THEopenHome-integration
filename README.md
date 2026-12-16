@@ -94,6 +94,22 @@ The [Satellite1](https://futureproofhomes.net) from FutureProofHomes is the voic
 
 Firmware updates show up under **Settings → Updates**, from the Satellite1's own firmware.
 
+### Roles per room
+
+Each Satellite1 can have a role, so the assistant knows who it is talking to. **Configure → Role** on its row:
+
+- **Who is usually here** (a name), **a child** and **age**.
+- **Roles:** *Child* (simple language, child-friendly), *Homework help* (never the answer straight away, only hints and questions), *Bedtime* (calm and short).
+- **Own instructions**, for example "Only help Lisa with her studies".
+- **May control the house:** off means nothing in the house can be controlled from this Satellite1.
+
+It applies straight away. To use it:
+
+1. **THEopenHome → Configure → Assistant:** choose the house AI agent (for example an Ollama conversation agent with the AI tool *Device control*), and an agent without AI tools for Satellite1s that may not control the house.
+2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. Keep *Prefer handling commands locally* on.
+
+THEopenHome passes each question on to the chosen agent, with the room's role added to that agent's own instructions. The roles are instructions to the AI, not a lock: a local model mostly follows them, but not always. Turning off home control is a real limit.
+
 ## Things to know
 
 - The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.

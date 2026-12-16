@@ -21,6 +21,8 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.helpers.selector import (
     AreaSelector,
     BooleanSelector,
+    ConversationAgentSelector,
+    ConversationAgentSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -30,9 +32,12 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
 )
 
 from .const import (
+    CONF_AGENT,
+    CONF_AGENT_NO_CONTROL,
     CONF_APPLY,
     CONF_AREA,
     CONF_HOST,
@@ -51,7 +56,7 @@ from .const import (
     OPTIONAL_MODULES,
     TITLE,
 )
-from . import satellite1
+from . import roles, satellite1
 from .devices import (
     DEVICE_TYPES,
     ESPHOME_PORT,
@@ -437,8 +442,73 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if kind == KIND_WALLSWITCH:
             return await self.async_step_wallswitch()
         if kind == KIND_SATELLITE1:
-            return await self.async_step_satellite1()
-        return await self.async_step_modules()
+            options = ["role", "satellite1"]
+        else:
+            options = ["modules", "assistant"]
+        return self.async_show_menu(
+            step_id="init", menu_options=options, description_placeholders={"name": self.config_entry.title}
+        )
+
+    # ------------------------------------------------------------ The house AI
+
+    async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The AI agents THEopenHome's assistant passes questions on to."""
+        options = self.config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **options,
+                    CONF_AGENT: user_input.get(CONF_AGENT),
+                    CONF_AGENT_NO_CONTROL: user_input.get(CONF_AGENT_NO_CONTROL),
+                }
+            )
+        agents = ConversationAgentSelector(ConversationAgentSelectorConfig())
+        return self.async_show_form(
+            step_id="assistant",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_AGENT, description=_suggest(options.get(CONF_AGENT))): agents,
+                    vol.Optional(CONF_AGENT_NO_CONTROL, description=_suggest(options.get(CONF_AGENT_NO_CONTROL))): agents,
+                }
+            ),
+        )
+
+    # ------------------------------------------------------------ Satellite1 role
+
+    async def async_step_role(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Who is in the room, and how the assistant should talk to them. Applies at once."""
+        current = roles.role_settings(dict(self.config_entry.options))
+        if user_input is not None:
+            role = {
+                roles.CONF_PERSON: (user_input.get(roles.CONF_PERSON) or "").strip(),
+                roles.CONF_CHILD: user_input.get(roles.CONF_CHILD, False),
+                roles.CONF_AGE: user_input.get(roles.CONF_AGE),
+                roles.CONF_ROLES: [r for r in roles.ROLES if r in user_input.get(roles.CONF_ROLES, [])],
+                roles.CONF_INSTRUCTIONS: (user_input.get(roles.CONF_INSTRUCTIONS) or "").strip(),
+                roles.CONF_CONTROL: user_input.get(roles.CONF_CONTROL, True),
+            }
+            return self.async_create_entry(data={**self.config_entry.options, roles.CONF_ROLE: role})
+        schema = vol.Schema(
+            {
+                vol.Optional(roles.CONF_PERSON, description=_suggest(current[roles.CONF_PERSON])): TextSelector(),
+                vol.Required(roles.CONF_CHILD, default=current[roles.CONF_CHILD]): BooleanSelector(),
+                vol.Optional(roles.CONF_AGE, description=_suggest(current[roles.CONF_AGE])): NumberSelector(
+                    NumberSelectorConfig(min=2, max=18, step=1, mode=NumberSelectorMode.BOX)
+                ),
+                vol.Optional(roles.CONF_ROLES, default=current[roles.CONF_ROLES]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(roles.ROLES), multiple=True, mode=SelectSelectorMode.LIST, translation_key="role"
+                    )
+                ),
+                vol.Optional(roles.CONF_INSTRUCTIONS, description=_suggest(current[roles.CONF_INSTRUCTIONS])): TextSelector(
+                    TextSelectorConfig(multiline=True)
+                ),
+                vol.Required(roles.CONF_CONTROL, default=current[roles.CONF_CONTROL]): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="role", data_schema=schema, description_placeholders={"name": self.config_entry.title}
+        )
 
     # ------------------------------------------------------------ Satellite1
 
