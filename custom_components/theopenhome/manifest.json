@@ -3,7 +3,8 @@
   "name": "THEopenHome",
   "after_dependencies": [
     "assist_pipeline",
-    "esphome"
+    "esphome",
+    "recorder"
   ],
   "codeowners": [
     "@Hemportalen"
