@@ -133,7 +133,7 @@ async def test_no_agent_chosen_says_so(hass: HomeAssistant) -> None:
     hass.config_entries.async_update_entry(house, options={CONF_MODULES: []})
     await hass.async_block_till_done()
     result = await conversation.async_converse(
-        hass, "Hej", None, Context(), language="sv", agent_id="conversation.theopenhome"
+        hass, "Vad ska vi äta i dag?", None, Context(), language="sv", agent_id="conversation.theopenhome"
     )
     assert result.response.response_type is intent.IntentResponseType.ERROR
     assert "Ingen AI" in result.response.speech["plain"]["speech"]

@@ -188,7 +188,19 @@
           "modules": "Moduler (paket som installeras)",
           "assistant": "Assistent (husets AI)",
           "role": "Roll (vem som är i rummet och hur assistenten pratar)",
+          "reply": "Svar (var assistenten pratar)",
           "satellite1": "Röst (wakeword, känslighet, assistent)"
+        }
+      },
+      "reply": {
+        "title": "Svar från {name}",
+        "description": "Var assistenten säger sina svar. Rummets takhögtalare hittas av sig själv: en Music Assistant-högtalare i samma rum (nu: {speaker}). Musiken sänks medan den pratar. Timers ringer fortfarande i Satellite1.",
+        "data": {
+          "reply": "Svara i",
+          "speaker": "Högtalare"
+        },
+        "data_description": {
+          "speaker": "Bara för \"En högtalare jag väljer\"."
         }
       }
     },
@@ -196,6 +208,9 @@
       "no_wallswitch": "THEwallSwitch är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
       "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress.",
       "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome."
+    },
+    "error": {
+      "speaker_missing": "Välj en högtalare."
     }
   },
   "selector": {
@@ -268,6 +283,13 @@
         "homework": "Läxhjälp (aldrig svaret direkt, bara ledtrådar och frågor)",
         "bedtime": "Godnatt (lugnt och kort)"
       }
+    },
+    "reply": {
+      "options": {
+        "room": "Rummets takhögtalare",
+        "speaker": "En högtalare jag väljer",
+        "satellite": "Satellite1:s egen högtalare"
+      }
     }
   },
   "issues": {
@@ -309,6 +331,17 @@
     "wallswitch_toggle_fault": {
       "title": "THEwallSwitch: kontrollera kopplingen för {name}",
       "description": "Brytare {toggle} på adress {address} har ingen eller båda kontakterna slutna. Kontrollera ledarna till COM, L1 och L2. Brytaren slår inte om något förrän felet är åtgärdat."
+    },
+    "pipeline_prefer_local": {
+      "title": "THEopenHome: låt THEopenHome svara på enkla kommandon",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Stäng av \"Föredra lokal hantering av kommandon\"",
+            "description": "Assistenten {pipelines} använder THEopenHome men svarar själv först på enkla kommandon som \"tänd lampan\". De svaren kommer då från Satellite1 och inte från takhögtalarna. THEopenHome svarar på dem på samma sätt, så inget annat ändras. Stänga av inställningen?"
+          }
+        }
+      }
     }
   }
 }

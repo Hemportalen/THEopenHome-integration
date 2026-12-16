@@ -188,7 +188,19 @@
           "modules": "Modules (packages that are installed)",
           "assistant": "Assistant (the house AI)",
           "role": "Role (who is in the room and how the assistant talks)",
+          "reply": "Answers (where the assistant speaks)",
           "satellite1": "Voice (wake word, sensitivity, assistant)"
+        }
+      },
+      "reply": {
+        "title": "Answers from {name}",
+        "description": "Where the assistant speaks its answers. The room's ceiling speakers are found by themselves: a Music Assistant speaker in the same room (now: {speaker}). Music is lowered while it speaks. Timers still ring on the Satellite1.",
+        "data": {
+          "reply": "Answer in",
+          "speaker": "Speaker"
+        },
+        "data_description": {
+          "speaker": "Only for \"A speaker I choose\"."
         }
       }
     },
@@ -196,6 +208,9 @@
       "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
       "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome."
+    },
+    "error": {
+      "speaker_missing": "Choose a speaker."
     }
   },
   "selector": {
@@ -268,6 +283,13 @@
         "homework": "Homework help (never the answer straight away, only hints and questions)",
         "bedtime": "Bedtime (calm and short)"
       }
+    },
+    "reply": {
+      "options": {
+        "room": "The room's ceiling speakers",
+        "speaker": "A speaker I choose",
+        "satellite": "The Satellite1's own speaker"
+      }
     }
   },
   "issues": {
@@ -309,6 +331,17 @@
     "wallswitch_toggle_fault": {
       "title": "THEwallSwitch: check the wiring of {name}",
       "description": "Toggle {toggle} on address {address} has no contact closed, or both. Check the wires to COM, L1 and L2. The toggle switches nothing until it is fixed."
+    },
+    "pipeline_prefer_local": {
+      "title": "THEopenHome: let THEopenHome answer simple commands",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Turn off \"Prefer handling commands locally\"",
+            "description": "The assistant {pipelines} uses THEopenHome but answers simple commands such as \"turn on the light\" itself first. Those answers then come from the Satellite1 and not from the ceiling speakers. THEopenHome answers them in the same way, so nothing else changes. Turn the setting off?"
+          }
+        }
+      }
     }
   }
 }

@@ -29,6 +29,14 @@ CONF_APPLY = "apply"
 CONF_AGENT = "agent"
 CONF_AGENT_NO_CONTROL = "agent_no_control"
 
+# Where a Satellite1's answers are spoken (options of its entry).
+CONF_REPLY = "reply"
+CONF_SPEAKER = "speaker"
+REPLY_ROOM = "room"  # the room's ceiling speakers (Music Assistant)
+REPLY_SPEAKER = "speaker"  # a speaker chosen by hand
+REPLY_SATELLITE = "satellite"  # the Satellite1's own speaker
+REPLIES = (REPLY_ROOM, REPLY_SPEAKER, REPLY_SATELLITE)
+
 PAYLOAD_DIR = Path(__file__).parent / "payload"
 
 # core is always installed: every other package builds on it.
@@ -148,3 +156,4 @@ ISSUE_RESTART = "restart_required"
 ISSUE_SECRETS = "missing_secrets"
 ISSUE_CONFIG = "configuration_not_updated"
 ISSUE_INVALID = "config_check_failed"
+ISSUE_PREFER_LOCAL = "pipeline_prefer_local"

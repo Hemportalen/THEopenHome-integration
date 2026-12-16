@@ -106,9 +106,21 @@ Each Satellite1 can have a role, so the assistant knows who it is talking to. **
 It applies straight away. To use it:
 
 1. **THEopenHome → Configure → Assistant:** choose the house AI agent (for example an Ollama conversation agent with the AI tool *Device control*), and an agent without AI tools for Satellite1s that may not control the house.
-2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. Keep *Prefer handling commands locally* on.
+2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. Turn *Prefer handling commands locally* off: THEopenHome answers simple commands itself (a repair offers to turn it off).
 
 THEopenHome passes each question on to the chosen agent, with the room's role added to that agent's own instructions. The roles are instructions to the AI, not a lock: a local model mostly follows them, but not always. Turning off home control is a real limit.
+
+### Answers in the ceiling speakers
+
+The Satellite1 listens; the room's ceiling speakers answer. **Configure → Answers** on its row:
+
+- **The room's ceiling speakers** (default): a Music Assistant speaker in the same room, otherwise another speaker there. The Satellite1's own speaker is never chosen.
+- **A speaker I choose.**
+- **The Satellite1's own speaker.**
+
+THEopenHome's assistant reads the answer with the voice of the Satellite1's assistant (Piper) and plays it as an announcement: music is lowered and comes back afterwards. The Satellite1 gets an empty answer, so it stays quiet. When the AI asks something back (homework help does), the Satellite1 waits until the speakers are done before it listens again. A command that only changes things in the same room ("turn on the light") gets no spoken answer; you see it happen. If no speaker is found, the Satellite1 answers itself.
+
+This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off. Timers still ring on the Satellite1; they move to the ceiling speakers with THEopenHome's own Satellite1 firmware.
 
 ## Things to know
 

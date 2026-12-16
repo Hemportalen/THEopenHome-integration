@@ -288,7 +288,7 @@ async def test_satellite1_settings(hass: HomeAssistant) -> None:
     selects = async_mock_service(hass, "select", "select_option")
     switch_off = async_mock_service(hass, "switch", "turn_off")
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert set(result["menu_options"]) == {"role", "satellite1"}
+    assert set(result["menu_options"]) == {"role", "reply", "satellite1"}
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "satellite1"})
     assert result["step_id"] == "satellite1"
     assert set(result["data_schema"].schema) == {"wake_word", "sensitivity", "pipeline", "wake_sound"}

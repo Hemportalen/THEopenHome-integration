@@ -46,7 +46,9 @@ from .const import (
     CONF_MODULES,
     CONF_NAME,
     CONF_PORT,
+    CONF_REPLY,
     CONF_SLOTS,
+    CONF_SPEAKER,
     DEFAULT_MODULES,
     DOMAIN,
     HOUSE_UNIQUE_ID,
@@ -54,9 +56,12 @@ from .const import (
     KIND_SATELLITE1,
     KIND_WALLSWITCH,
     OPTIONAL_MODULES,
+    REPLIES,
+    REPLY_SATELLITE,
+    REPLY_SPEAKER,
     TITLE,
 )
-from . import roles, satellite1
+from . import roles, satellite1, speakers
 from .devices import (
     DEVICE_TYPES,
     ESPHOME_PORT,
@@ -442,7 +447,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if kind == KIND_WALLSWITCH:
             return await self.async_step_wallswitch()
         if kind == KIND_SATELLITE1:
-            options = ["role", "satellite1"]
+            options = ["role", "reply", "satellite1"]
         else:
             options = ["modules", "assistant"]
         return self.async_show_menu(
@@ -508,6 +513,44 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(
             step_id="role", data_schema=schema, description_placeholders={"name": self.config_entry.title}
+        )
+
+    # ------------------------------------------------------------ Satellite1 answers
+
+    async def async_step_reply(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Where the answers are spoken: the room's ceiling speakers, a chosen speaker or the Satellite1."""
+        options = self.config_entry.options
+        reply, speaker = speakers.reply_settings(dict(options))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            reply = user_input[CONF_REPLY]
+            speaker = user_input.get(CONF_SPEAKER)
+            if reply == REPLY_SPEAKER and not speaker:
+                errors[CONF_SPEAKER] = "speaker_missing"
+            else:
+                new = {k: v for k, v in options.items() if k not in (CONF_REPLY, CONF_SPEAKER)}
+                new[CONF_REPLY] = reply
+                if reply == REPLY_SPEAKER:
+                    new[CONF_SPEAKER] = speaker
+                if reply != REPLY_SATELLITE:
+                    speakers.check_pipelines(self.hass, speakers.assistant_entity_id(self.hass))
+                return self.async_create_entry(data=new)
+        device = device_for_mac(self.hass, self.config_entry.data[CONF_MAC])
+        found = speakers.room_speaker(self.hass, device.area_id, skip_device=device.id) if device else None
+        state = self.hass.states.get(found) if found else None
+        room_speaker = state.name if state else "–"
+        return self.async_show_form(
+            step_id="reply",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_REPLY, default=reply): SelectSelector(
+                        SelectSelectorConfig(options=list(REPLIES), mode=SelectSelectorMode.LIST, translation_key="reply")
+                    ),
+                    vol.Optional(CONF_SPEAKER, description=_suggest(speaker)): _entity(("media_player",)),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"name": self.config_entry.title, "speaker": room_speaker},
         )
 
     # ------------------------------------------------------------ Satellite1
