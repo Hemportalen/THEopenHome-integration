@@ -1,0 +1,13 @@
+suggestion_answer:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    answer:
+      required: true
+      selector:
+        select:
+          options:
+            - accept
+            - dismiss

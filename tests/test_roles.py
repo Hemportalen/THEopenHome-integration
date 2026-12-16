@@ -120,7 +120,7 @@ async def test_house_chooses_the_agents(hass: HomeAssistant) -> None:
     house, _sat, _device = await _setup(hass)
     flow = hass.config_entries.options
     result = await flow.async_init(house.entry_id)
-    assert set(result["menu_options"]) == {"modules", "assistant"}
+    assert set(result["menu_options"]) == {"modules", "assistant", "people", "new_owner"}
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "assistant"})
     result = await flow.async_configure(result["flow_id"], {"agent": "conversation.llama", "agent_no_control": "conversation.chat"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -133,7 +133,7 @@ async def test_no_agent_chosen_says_so(hass: HomeAssistant) -> None:
     hass.config_entries.async_update_entry(house, options={CONF_MODULES: []})
     await hass.async_block_till_done()
     result = await conversation.async_converse(
-        hass, "Hej", None, Context(), language="sv", agent_id="conversation.theopenhome"
+        hass, "Vad ska vi äta i dag?", None, Context(), language="sv", agent_id="conversation.theopenhome"
     )
     assert result.response.response_type is intent.IntentResponseType.ERROR
     assert "Ingen AI" in result.response.speech["plain"]["speech"]

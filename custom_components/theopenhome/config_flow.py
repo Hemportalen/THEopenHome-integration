@@ -33,20 +33,30 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .const import (
     CONF_AGENT,
     CONF_AGENT_NO_CONTROL,
     CONF_APPLY,
+    CONF_BRAIN_TOKEN,
+    CONF_BRAIN_URL,
     CONF_AREA,
     CONF_HOST,
     CONF_KIND,
     CONF_MAC,
     CONF_MODULES,
     CONF_NAME,
+    CONF_PEOPLE,
     CONF_PORT,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
+    CONF_REPLY,
     CONF_SLOTS,
+    CONF_SPEAK_SUGGESTIONS,
+    CONF_SPEAKER,
+    CONF_SUGGESTIONS,
     DEFAULT_MODULES,
     DOMAIN,
     HOUSE_UNIQUE_ID,
@@ -54,9 +64,15 @@ from .const import (
     KIND_SATELLITE1,
     KIND_WALLSWITCH,
     OPTIONAL_MODULES,
+    REPLIES,
+    REPLY_SATELLITE,
+    REPLY_SPEAKER,
     TITLE,
 )
-from . import roles, satellite1
+from .const import CONF_VOICE_ID
+from . import brain_link, roles, satellite1, speakers
+
+CONF_PERSON_ENTITY = "person"
 from .devices import (
     DEVICE_TYPES,
     ESPHOME_PORT,
@@ -436,15 +452,16 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         self._controller: str | None = None
         self._slot: int | None = None
         self._draft: dict[str, Any] = {}
+        self._person: str = ""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         kind = entry_kind(self.config_entry)
         if kind == KIND_WALLSWITCH:
             return await self.async_step_wallswitch()
         if kind == KIND_SATELLITE1:
-            options = ["role", "satellite1"]
+            options = ["role", "reply", "satellite1"]
         else:
-            options = ["modules", "assistant"]
+            options = ["modules", "assistant", "people", "new_owner"]
         return self.async_show_menu(
             step_id="init", menu_options=options, description_placeholders={"name": self.config_entry.title}
         )
@@ -452,25 +469,117 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
     # ------------------------------------------------------------ The house AI
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The AI agents THEopenHome's assistant passes questions on to."""
+        """The AI agents THEopenHome's assistant passes questions on to, and the brain on the Mac Studio."""
         options = self.config_entry.options
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    **options,
-                    CONF_AGENT: user_input.get(CONF_AGENT),
-                    CONF_AGENT_NO_CONTROL: user_input.get(CONF_AGENT_NO_CONTROL),
-                }
-            )
+            url = (user_input.get(CONF_BRAIN_URL) or "").strip().rstrip("/")
+            token = (user_input.get(CONF_BRAIN_TOKEN) or "").strip() or options.get(CONF_BRAIN_TOKEN, "")
+            if url:
+                if not url.startswith(("http://", "https://")):
+                    url = f"http://{url}"
+                try:
+                    await brain_link.async_check(self.hass, url, token)
+                except brain_link.BrainError as err:
+                    errors[CONF_BRAIN_URL] = str(err) if str(err) in ("invalid_token", "cannot_connect") else "cannot_connect"
+            if not errors:
+                new = {k: v for k, v in options.items() if k not in (CONF_BRAIN_URL, CONF_BRAIN_TOKEN)}
+                new.update(
+                    {
+                        CONF_AGENT: user_input.get(CONF_AGENT),
+                        CONF_AGENT_NO_CONTROL: user_input.get(CONF_AGENT_NO_CONTROL),
+                        CONF_SUGGESTIONS: user_input.get(CONF_SUGGESTIONS, True),
+                        CONF_SPEAK_SUGGESTIONS: user_input.get(CONF_SPEAK_SUGGESTIONS, False),
+                        CONF_QUIET_START: int(user_input.get(CONF_QUIET_START, 23)),
+                        CONF_QUIET_END: int(user_input.get(CONF_QUIET_END, 6)),
+                        CONF_VOICE_ID: user_input.get(CONF_VOICE_ID, True),
+                    }
+                )
+                if url:
+                    new[CONF_BRAIN_URL] = url
+                    new[CONF_BRAIN_TOKEN] = token
+                return self.async_create_entry(data=new)
         agents = ConversationAgentSelector(ConversationAgentSelectorConfig())
+        hour = NumberSelector(NumberSelectorConfig(min=0, max=23, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="h"))
         return self.async_show_form(
             step_id="assistant",
             data_schema=vol.Schema(
                 {
                     vol.Optional(CONF_AGENT, description=_suggest(options.get(CONF_AGENT))): agents,
                     vol.Optional(CONF_AGENT_NO_CONTROL, description=_suggest(options.get(CONF_AGENT_NO_CONTROL))): agents,
+                    vol.Optional(CONF_BRAIN_URL, description=_suggest(options.get(CONF_BRAIN_URL))): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.URL)
+                    ),
+                    vol.Optional(CONF_BRAIN_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                    vol.Required(CONF_SUGGESTIONS, default=options.get(CONF_SUGGESTIONS, True)): BooleanSelector(),
+                    vol.Required(CONF_SPEAK_SUGGESTIONS, default=options.get(CONF_SPEAK_SUGGESTIONS, False)): BooleanSelector(),
+                    vol.Required(CONF_QUIET_START, default=options.get(CONF_QUIET_START, 23)): hour,
+                    vol.Required(CONF_QUIET_END, default=options.get(CONF_QUIET_END, 6)): hour,
+                    vol.Required(CONF_VOICE_ID, default=options.get(CONF_VOICE_ID, True)): BooleanSelector(),
                 }
             ),
+            errors=errors,
+        )
+
+    # ------------------------------------------------------------ People (who is speaking)
+
+    async def async_step_people(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose a person, then their role. It follows them wherever they speak."""
+        if user_input is not None:
+            self._person = user_input[CONF_PERSON_ENTITY]
+            return await self.async_step_person_role()
+        return self.async_show_form(
+            step_id="people",
+            data_schema=vol.Schema({vol.Required(CONF_PERSON_ENTITY): _entity(("person",))}),
+        )
+
+    async def async_step_person_role(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        people = dict(self.config_entry.options.get(CONF_PEOPLE) or {})
+        current = {**roles.DEFAULT_ROLE, **people.get(self._person, {})}
+        state = self.hass.states.get(self._person)
+        name = state.name if state else self._person
+        if user_input is not None:
+            people[self._person] = {
+                roles.CONF_CHILD: user_input.get(roles.CONF_CHILD, False),
+                roles.CONF_AGE: user_input.get(roles.CONF_AGE),
+                roles.CONF_ROLES: [r for r in roles.ROLES if r in user_input.get(roles.CONF_ROLES, [])],
+                roles.CONF_INSTRUCTIONS: (user_input.get(roles.CONF_INSTRUCTIONS) or "").strip(),
+                roles.CONF_CONTROL: user_input.get(roles.CONF_CONTROL, True),
+            }
+            return self.async_create_entry(data={**self.config_entry.options, CONF_PEOPLE: people})
+        schema = vol.Schema(
+            {
+                vol.Required(roles.CONF_CHILD, default=current[roles.CONF_CHILD]): BooleanSelector(),
+                vol.Optional(roles.CONF_AGE, description=_suggest(current[roles.CONF_AGE])): NumberSelector(
+                    NumberSelectorConfig(min=2, max=18, step=1, mode=NumberSelectorMode.BOX)
+                ),
+                vol.Optional(roles.CONF_ROLES, default=current[roles.CONF_ROLES]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(roles.ROLES), multiple=True, mode=SelectSelectorMode.LIST, translation_key="role"
+                    )
+                ),
+                vol.Optional(roles.CONF_INSTRUCTIONS, description=_suggest(current[roles.CONF_INSTRUCTIONS])): TextSelector(
+                    TextSelectorConfig(multiline=True)
+                ),
+                vol.Required(roles.CONF_CONTROL, default=current[roles.CONF_CONTROL]): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(step_id="person_role", data_schema=schema, description_placeholders={"name": name})
+
+    async def async_step_new_owner(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A new owner: forget every voice profile and every person's role."""
+        if user_input is not None:
+            if not user_input.get("confirm"):
+                return self.async_abort(reason="nothing_changed")
+            brain = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {}).get("brain")
+            if brain is not None:
+                try:
+                    await brain.async_forget_voices()
+                except brain_link.BrainError:
+                    return self.async_abort(reason="brain_offline")
+            return self.async_create_entry(data={**self.config_entry.options, CONF_PEOPLE: {}})
+        return self.async_show_form(
+            step_id="new_owner", data_schema=vol.Schema({vol.Required("confirm", default=False): BooleanSelector()})
         )
 
     # ------------------------------------------------------------ Satellite1 role
@@ -508,6 +617,44 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(
             step_id="role", data_schema=schema, description_placeholders={"name": self.config_entry.title}
+        )
+
+    # ------------------------------------------------------------ Satellite1 answers
+
+    async def async_step_reply(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Where the answers are spoken: the room's ceiling speakers, a chosen speaker or the Satellite1."""
+        options = self.config_entry.options
+        reply, speaker = speakers.reply_settings(dict(options))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            reply = user_input[CONF_REPLY]
+            speaker = user_input.get(CONF_SPEAKER)
+            if reply == REPLY_SPEAKER and not speaker:
+                errors[CONF_SPEAKER] = "speaker_missing"
+            else:
+                new = {k: v for k, v in options.items() if k not in (CONF_REPLY, CONF_SPEAKER)}
+                new[CONF_REPLY] = reply
+                if reply == REPLY_SPEAKER:
+                    new[CONF_SPEAKER] = speaker
+                if reply != REPLY_SATELLITE:
+                    speakers.check_pipelines(self.hass, speakers.assistant_entity_id(self.hass))
+                return self.async_create_entry(data=new)
+        device = device_for_mac(self.hass, self.config_entry.data[CONF_MAC])
+        found = speakers.room_speaker(self.hass, device.area_id, skip_device=device.id) if device else None
+        state = self.hass.states.get(found) if found else None
+        room_speaker = state.name if state else "–"
+        return self.async_show_form(
+            step_id="reply",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_REPLY, default=reply): SelectSelector(
+                        SelectSelectorConfig(options=list(REPLIES), mode=SelectSelectorMode.LIST, translation_key="reply")
+                    ),
+                    vol.Optional(CONF_SPEAKER, description=_suggest(speaker)): _entity(("media_player",)),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"name": self.config_entry.title, "speaker": room_speaker},
         )
 
     # ------------------------------------------------------------ Satellite1

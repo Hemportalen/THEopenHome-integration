@@ -106,9 +106,49 @@ Each Satellite1 can have a role, so the assistant knows who it is talking to. **
 It applies straight away. To use it:
 
 1. **THEopenHome → Configure → Assistant:** choose the house AI agent (for example an Ollama conversation agent with the AI tool *Device control*), and an agent without AI tools for Satellite1s that may not control the house.
-2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. Keep *Prefer handling commands locally* on.
+2. **Settings → Voice assistants:** choose **THEopenHome** as the conversation agent of the assistant the Satellite1s use. THEopenHome turns *Prefer handling commands locally* off by itself, since it answers simple commands itself.
 
 THEopenHome passes each question on to the chosen agent, with the room's role added to that agent's own instructions. The roles are instructions to the AI, not a lock: a local model mostly follows them, but not always. Turning off home control is a real limit.
+
+### Answers in the ceiling speakers
+
+The Satellite1 listens; the room's ceiling speakers answer. **Configure → Answers** on its row:
+
+- **The room's ceiling speakers** (default): a Music Assistant speaker in the same room, otherwise another speaker there. The Satellite1's own speaker is never chosen.
+- **A speaker I choose.**
+- **The Satellite1's own speaker.**
+
+THEopenHome's assistant reads the answer with the voice of the Satellite1's assistant (Piper) and plays it as an announcement: music is lowered and comes back afterwards. The Satellite1 gets an empty answer, so it stays quiet. When the AI asks something back (homework help does), the Satellite1 waits until the speakers are done before it listens again. A command that only changes things in the same room ("turn on the light") gets no spoken answer; you see it happen. If no speaker is found, the Satellite1 answers itself.
+
+This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off. Timers still ring on the Satellite1; they move to the ceiling speakers with THEopenHome's own Satellite1 firmware.
+
+## Suggestions from the house AI
+
+The panels' Home page shows one suggestion at a time, written by Ollama from the house's habits: "Nobody is in the kitchen and the light is on. Turn it off?" with **Do it** and **Not now**. Nothing happens without a yes.
+
+The work is done on the Mac Studio, next to Ollama, by THEopenHome's **brain** ([brain/](brain/README.md)). Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion.
+
+1. Install the brain on the Mac: `brain/macos/install.sh`. It prints an address and a token.
+2. **THEopenHome → Configure → Assistant:** enter them. Choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
+
+- **Habits:** counted every night from the last four weeks, per room and weekday or weekend. The first time, Home Assistant sends the brain its history once, a day at a time.
+- **One at a time:** a suggestion stays until it is answered, done, or two hours old. *Not now* keeps it away for a day (a week after the third time).
+- **Automations:** said yes to three times at about the same time, it comes back as "Shall I turn off the kitchen light at 22:50 every weekday?". *Yes* adds the automation to `automations.yaml`.
+- **Safe actions only:** Home Assistant checks every action again: only entities exposed to the assistant, and never unlocking, disarming or opening.
+- `sensor.theopenhome_assistant_suggestion` holds the suggestion; the buttons and the action `theopenhome.suggestion_answer` answer it.
+
+## Who is speaking
+
+Each person in the house gets a voice profile, so the assistant knows who is asking and uses that person's own role in every room. It runs on the Mac Studio too (an ECAPA-TDNN model in the brain); no recordings are kept, only voice prints.
+
+1. **THEopenHome → Configure → Assistant → Recognise who is speaking** (on by default once the brain is set up). THEopenHome sets up the voice assistants by itself: they get THEopenHome's speech-to-text, which passes the audio on to the one they had (Whisper) for the words. Turned off, each gets its own back.
+2. **Settings → Repairs** shows *Learn Lisa's voice* for every person without a profile. Lisa stands by a Satellite1 and reads 15 phrases aloud when it asks for them (about 3 minutes).
+3. **Configure → People:** each person's role (child, age, homework help, bedtime, own instructions, may control the house). When the voice is not recognised, the Satellite1's role is used.
+
+- **Better with time:** a question recognised with confidence is added to the profile, the newest weighing most.
+- **"It wasn't Lisa, it was Erik"** (*"Det var inte Lisa, det var Erik"*) moves the last question to Erik.
+- **New owner:** **Configure → New owner** forgets every voice and every person's role.
+- Recognising a voice is not a login: it chooses the role, and never unlocks anything. Short commands are harder; it works best from about two seconds of speech.
 
 ## Things to know
 

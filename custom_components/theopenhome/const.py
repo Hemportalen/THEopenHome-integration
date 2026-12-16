@@ -29,6 +29,39 @@ CONF_APPLY = "apply"
 CONF_AGENT = "agent"
 CONF_AGENT_NO_CONTROL = "agent_no_control"
 
+# Where a Satellite1's answers are spoken (options of its entry).
+CONF_REPLY = "reply"
+CONF_SPEAKER = "speaker"
+REPLY_ROOM = "room"  # the room's ceiling speakers (Music Assistant)
+REPLY_SPEAKER = "speaker"  # a speaker chosen by hand
+REPLY_SATELLITE = "satellite"  # the Satellite1's own speaker
+REPLIES = (REPLY_ROOM, REPLY_SPEAKER, REPLY_SATELLITE)
+
+# THEopenHome's brain on the Mac Studio (options of the house entry).
+CONF_BRAIN_URL = "brain_url"
+CONF_BRAIN_TOKEN = "brain_token"
+CONF_SUGGESTIONS = "suggestions"
+CONF_SPEAK_SUGGESTIONS = "speak_suggestions"
+CONF_QUIET_START = "quiet_start"
+CONF_QUIET_END = "quiet_end"
+BRAIN_OPTIONS = (
+    CONF_BRAIN_URL,
+    CONF_BRAIN_TOKEN,
+    CONF_SUGGESTIONS,
+    CONF_SPEAK_SUGGESTIONS,
+    CONF_QUIET_START,
+    CONF_QUIET_END,
+    "voice_id",
+)
+SERVICE_ANSWER = "suggestion_answer"
+
+# Who is speaking (options of the house entry).
+CONF_VOICE_ID = "voice_id"  # recognise who is speaking (on by default with the brain)
+CONF_STT = "stt"  # the speech-to-text THEopenHome passes the audio on to (Whisper), found by itself
+CONF_VOICE_RESTORE = "voice_restore"  # {pipeline ID: its own speech-to-text}, to put back when turned off
+CONF_PEOPLE = "people"  # {person entity ID: role}
+ISSUE_ENROLL = "voice_enroll"  # + "_" + person object ID
+
 PAYLOAD_DIR = Path(__file__).parent / "payload"
 
 # core is always installed: every other package builds on it.
@@ -148,3 +181,4 @@ ISSUE_RESTART = "restart_required"
 ISSUE_SECRETS = "missing_secrets"
 ISSUE_CONFIG = "configuration_not_updated"
 ISSUE_INVALID = "config_check_failed"
+ISSUE_PREFER_LOCAL = "pipeline_prefer_local"

@@ -155,14 +155,26 @@
       },
       "assistant": {
         "title": "The house AI",
-        "description": "Choose \"THEopenHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.",
+        "description": "Choose \"THEopenHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.\n\nSuggestions come from THEopenHome's brain on the Mac Studio, next to Ollama. Install it with brain/macos/install.sh and enter the address and token it prints.",
         "data": {
           "agent": "AI agent",
-          "agent_no_control": "AI agent without home control"
+          "agent_no_control": "AI agent without home control",
+          "brain_url": "Brain on the Mac Studio (address)",
+          "brain_token": "Token",
+          "suggestions": "Suggestions on the panels",
+          "speak_suggestions": "Say new suggestions in rooms where someone is",
+          "quiet_start": "Quiet from (hour)",
+          "quiet_end": "Quiet until (hour)",
+          "voice_id": "Recognise who is speaking"
         },
         "data_description": {
           "agent": "For example an Ollama conversation agent with the AI tool Device control.",
-          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools."
+          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools.",
+          "brain_url": "For example http://192.168.1.20:8765. Empty: no suggestions.",
+          "brain_token": "Leave empty to keep the token you entered before.",
+          "speak_suggestions": "Played on the room's ceiling speakers. Off: suggestions are only shown on the panels.",
+          "quiet_start": "No new suggestions between these hours.",
+          "voice_id": "Each person's own role, wherever they are. THEopenHome sets up the voice assistants by itself: their speech-to-text (Whisper) keeps doing the words."
         }
       },
       "role": {
@@ -188,14 +200,60 @@
           "modules": "Modules (packages that are installed)",
           "assistant": "Assistant (the house AI)",
           "role": "Role (who is in the room and how the assistant talks)",
-          "satellite1": "Voice (wake word, sensitivity, assistant)"
+          "reply": "Answers (where the assistant speaks)",
+          "satellite1": "Voice (wake word, sensitivity, assistant)",
+          "people": "People (who is speaking, and their role)",
+          "new_owner": "New owner (forget every voice)"
+        }
+      },
+      "reply": {
+        "title": "Answers from {name}",
+        "description": "Where the assistant speaks its answers. The room's ceiling speakers are found by themselves: a Music Assistant speaker in the same room (now: {speaker}). Music is lowered while it speaks. Timers still ring on the Satellite1.",
+        "data": {
+          "reply": "Answer in",
+          "speaker": "Speaker"
+        },
+        "data_description": {
+          "speaker": "Only for \"A speaker I choose\"."
+        }
+      },
+      "people": {
+        "title": "People",
+        "description": "A person recognised by their voice gets their own role, wherever they are in the house. Learn a voice from the notice under Settings → Repairs.",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "person_role": {
+        "title": "Role for {name}",
+        "description": "How the assistant talks to {name}, in every room. It applies straight away. The roles are instructions to the AI, not a lock; turning off home control is a real limit.",
+        "data": {
+          "child": "A child",
+          "age": "Age",
+          "roles": "Roles",
+          "instructions": "Own instructions",
+          "control": "May control the house"
+        }
+      },
+      "new_owner": {
+        "title": "New owner",
+        "description": "Forgets every voice profile on the Mac Studio and every person's role. Do this when the house gets new owners. It cannot be undone.",
+        "data": {
+          "confirm": "Yes, forget every voice"
         }
       }
     },
     "abort": {
       "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
-      "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome."
+      "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome.",
+      "nothing_changed": "Nothing was changed.",
+      "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten."
+    },
+    "error": {
+      "speaker_missing": "Choose a speaker.",
+      "cannot_connect": "Could not reach the brain at that address. Is it running on the Mac?",
+      "invalid_token": "The brain did not accept the token."
     }
   },
   "selector": {
@@ -268,6 +326,13 @@
         "homework": "Homework help (never the answer straight away, only hints and questions)",
         "bedtime": "Bedtime (calm and short)"
       }
+    },
+    "reply": {
+      "options": {
+        "room": "The room's ceiling speakers",
+        "speaker": "A speaker I choose",
+        "satellite": "The Satellite1's own speaker"
+      }
     }
   },
   "issues": {
@@ -309,6 +374,80 @@
     "wallswitch_toggle_fault": {
       "title": "THEwallSwitch: check the wiring of {name}",
       "description": "Toggle {toggle} on address {address} has no contact closed, or both. Check the wires to COM, L1 and L2. The toggle switches nothing until it is fixed."
+    },
+    "pipeline_prefer_local": {
+      "title": "THEopenHome: let THEopenHome answer simple commands",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Turn off \"Prefer handling commands locally\"",
+            "description": "The assistant {pipelines} uses THEopenHome but answers simple commands such as \"turn on the light\" itself first. Those answers then come from the Satellite1 and not from the ceiling speakers. THEopenHome answers them in the same way, so nothing else changes. Turn the setting off?"
+          }
+        }
+      }
+    },
+    "voice_enroll": {
+      "title": "Learn {name}'s voice",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Learn {name}'s voice",
+            "description": "{name} stands by a Satellite1 and reads each phrase aloud when it is asked for, about 3 minutes. The Satellite1's assistant must use THEopenHome as its speech-to-text.\n\n{phrases}",
+            "data": {
+              "satellite": "Satellite1"
+            }
+          },
+          "record": {
+            "title": "Learn {name}'s voice",
+            "description": "Ask {name} to read each phrase aloud when the Satellite1 says it.\n\n{phrases}"
+          },
+          "finish": {
+            "title": "Learn {name}'s voice"
+          }
+        },
+        "progress": {
+          "record": "Ask {name} to read each phrase aloud when the Satellite1 says it.\n\n{phrases}"
+        },
+        "abort": {
+          "too_few": "Only {count} phrases were heard. Check that the Satellite1's assistant uses THEopenHome as its speech-to-text, and try again."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "suggestion": {
+        "name": "Assistant suggestion"
+      }
+    },
+    "button": {
+      "suggestion_accept": {
+        "name": "Suggestion: Do it"
+      },
+      "suggestion_dismiss": {
+        "name": "Suggestion: Not now"
+      }
+    },
+    "stt": {
+      "speech_to_text": {
+        "name": "Speech-to-text with voice recognition"
+      }
+    }
+  },
+  "services": {
+    "suggestion_answer": {
+      "name": "Answer the suggestion",
+      "description": "Do it or Not now for the house AI's suggestion.",
+      "fields": {
+        "id": {
+          "name": "Suggestion",
+          "description": "The id attribute of the suggestion sensor."
+        },
+        "answer": {
+          "name": "Answer",
+          "description": "accept carries out the suggestion; dismiss says not now."
+        }
+      }
     }
   }
 }
