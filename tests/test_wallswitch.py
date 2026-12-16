@@ -1,4 +1,4 @@
-"""Tests for Wall Switch: discovery, actions, repairs and the options flow."""
+"""Tests for THEwallSwitch: discovery, actions, repairs and the options flow."""
 
 from datetime import timedelta
 from pathlib import Path
@@ -24,19 +24,19 @@ DOMAIN_OF = {"module": "sensor", "button": "event", "rotation": "event", "toggle
 
 
 class FakeController:
-    """Registers a Wall Switch controller the way ESPHome would."""
+    """Registers a THEwallSwitch controller the way ESPHome would."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, model: str = "THEwallSwitch") -> None:
         self.hass = hass
-        self.esphome = MockConfigEntry(domain="esphome", title="Wall Switch")
+        self.esphome = MockConfigEntry(domain="esphome", title="THEwallSwitch")
         self.esphome.add_to_hass(hass)
         dev_reg = dr.async_get(hass)
         self.device = dev_reg.async_get_or_create(
             config_entry_id=self.esphome.entry_id,
             identifiers={("esphome", "ctrl")},
             manufacturer="THEopenHome",
-            model="Wall Switch",
-            name="Wall Switch a1b2c3",
+            model=model,
+            name="THEwallSwitch a1b2c3",
         )
         self.entities: dict[int, dict[str, str]] = {}
         self.devices: dict[int, str] = {}
@@ -287,3 +287,11 @@ async def test_options_flow_without_controller(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "wallswitch"})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_wallswitch"
+
+
+async def test_controller_with_old_model_name(hass: HomeAssistant) -> None:
+    """Firmware built before the rename reports "Wall Switch" and is still found."""
+    from custom_components.theopenhome.wallswitch import async_find_controllers
+
+    old = FakeController(hass, model="Wall Switch")
+    assert old.device.id in async_find_controllers(hass)

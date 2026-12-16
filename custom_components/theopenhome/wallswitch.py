@@ -1,6 +1,6 @@
-"""Wall Switch: turns THEsmartKnob and THEtoggleSwitches events into actions.
+"""THEwallSwitch: turns THEsmartKnob and THEtoggleSwitches events into actions.
 
-The Wall Switch controller (ESPHome) reports one sub-device per I2C address
+The THEwallSwitch controller (ESPHome) reports one sub-device per I2C address
 ("Slot 1 (0x36)" .. "Slot 8 (0x3D)") with the same entities on each:
 
     Module (text sensor)  THEsmartKnob / THEtoggleSwitches / empty / unknown
@@ -43,7 +43,9 @@ _LOGGER = logging.getLogger(__name__)
 CONF_WALLSWITCH = "wallswitch"
 
 MANUFACTURER = "THEopenHome"
-MODEL = "Wall Switch"
+MODEL = "THEwallSwitch"
+# Firmware built before the rename reports the old model name.
+MODELS = (MODEL, "Wall Switch")
 NUM_SLOTS = 8
 BASE_ADDRESS = 0x36
 
@@ -126,11 +128,11 @@ class SlotInfo:
 
 @callback
 def async_find_controllers(hass: HomeAssistant) -> dict[str, str]:
-    """Return {device_id: name} of every Wall Switch controller."""
+    """Return {device_id: name} of every THEwallSwitch controller."""
     return {
         device.id: device.name_by_user or device.name or device.id
         for device in dr.async_get(hass).devices.values()
-        if device.manufacturer == MANUFACTURER and device.model == MODEL
+        if device.manufacturer == MANUFACTURER and device.model in MODELS
     }
 
 
@@ -167,7 +169,7 @@ def module_type(hass: HomeAssistant, info: SlotInfo) -> str | None:
 
 
 def get_settings(entry: ConfigEntry) -> dict[str, dict[str, dict[str, Any]]]:
-    """The stored Wall Switch settings: {controller_id: {slot: settings}}."""
+    """The stored THEwallSwitch settings: {controller_id: {slot: settings}}."""
     return entry.options.get(CONF_WALLSWITCH, {})
 
 
@@ -176,7 +178,7 @@ def _clamp(value: float, low: float, high: float) -> float:
 
 
 class WallSwitchManager:
-    """Listens to the Wall Switch events and runs the chosen actions."""
+    """Listens to the THEwallSwitch events and runs the chosen actions."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
@@ -431,7 +433,7 @@ class WallSwitchManager:
 
     @callback
     def _call(self, domain: str, service: str, data: dict[str, Any]) -> None:
-        _LOGGER.debug("Wall Switch: %s.%s %s", domain, service, data)
+        _LOGGER.debug("THEwallSwitch: %s.%s %s", domain, service, data)
         self.hass.async_create_task(
             self.hass.services.async_call(domain, service, data, blocking=False),
             eager_start=True,

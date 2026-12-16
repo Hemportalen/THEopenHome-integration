@@ -89,7 +89,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload when the user changes the modules; Wall Switch settings apply at once."""
+    """Reload when the user changes the modules; THEwallSwitch settings apply at once."""
     data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if data and data["modules"] == selected_modules(entry):
         data["wallswitch"].refresh()

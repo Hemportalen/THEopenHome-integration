@@ -23,7 +23,7 @@
         "description": "Vad vill du ändra?",
         "menu_options": {
           "modules": "Moduler (paket som installeras)",
-          "wallswitch": "Wall Switch (vridknappar och toggle-brytare)"
+          "wallswitch": "THEwallSwitch (vridknappar och toggle-brytare)"
         }
       },
       "modules": {
@@ -37,14 +37,14 @@
         }
       },
       "wallswitch": {
-        "title": "Wall Switch",
+        "title": "THEwallSwitch",
         "description": "Välj styrenhet.",
         "data": {
           "controller": "Styrenhet"
         }
       },
       "ws_slots": {
-        "title": "Wall Switch",
+        "title": "THEwallSwitch",
         "description": "Modulerna som styrenheten har hittat, efter I2C-adress (DIP-läge). Välj en modul för att ställa in den. En ny modul på samma adress tar över inställningarna."
       },
       "ws_knob": {
@@ -108,7 +108,7 @@
       }
     },
     "abort": {
-      "no_wallswitch": "Ingen Wall Switch-styrenhet hittades. Lägg först till den under Inställningar → Enheter och tjänster (den visas som en upptäckt ESPHome-enhet).",
+      "no_wallswitch": "Ingen THEwallSwitch-styrenhet hittades. Lägg först till den under Inställningar → Enheter och tjänster (den visas som en upptäckt ESPHome-enhet).",
       "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress."
     }
   },
@@ -206,15 +206,15 @@
       "description": "Konfigurationskontrollen misslyckades efter att THEopenHome ändrat configuration.yaml, så den återställdes från {backup}. Fel:\n\n{errors}"
     },
     "wallswitch_new_module": {
-      "title": "Wall Switch: ny {module} på {address}",
-      "description": "{controller} har hittat en {module} på adress {address}. Ställ in den under Inställningar → Enheter och tjänster → THEopenHome → Konfigurera → Wall Switch."
+      "title": "THEwallSwitch: ny {module} på {address}",
+      "description": "{controller} har hittat en {module} på adress {address}. Ställ in den under Inställningar → Enheter och tjänster → THEopenHome → Konfigurera → THEwallSwitch."
     },
     "wallswitch_missing_module": {
-      "title": "Wall Switch: {name} hittas inte",
+      "title": "THEwallSwitch: {name} hittas inte",
       "description": "{controller} hittar inte längre modulen på adress {address} ({name}). Kontrollera kabeln och DIP-läget. Inställningarna sparas tills modulen är tillbaka."
     },
     "wallswitch_toggle_fault": {
-      "title": "Wall Switch: kontrollera kopplingen för {name}",
+      "title": "THEwallSwitch: kontrollera kopplingen för {name}",
       "description": "Brytare {toggle} på adress {address} har ingen eller båda kontakterna slutna. Kontrollera ledarna till COM, L1 och L2. Brytaren slår inte om något förrän felet är åtgärdat."
     }
   }

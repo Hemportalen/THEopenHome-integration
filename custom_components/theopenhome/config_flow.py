@@ -115,7 +115,7 @@ def _percent(minimum: int = 0) -> NumberSelector:
 
 
 class TheOpenHomeOptionsFlow(OptionsFlow):
-    """Change the installed modules, or set up the Wall Switch modules."""
+    """Change the installed modules, or set up the THEwallSwitch modules."""
 
     def __init__(self) -> None:
         self._ws: dict[str, dict[str, dict[str, Any]]] | None = None
@@ -134,7 +134,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         current = self.config_entry.options.get(CONF_MODULES, DEFAULT_MODULES)
         return self.async_show_form(step_id="modules", data_schema=_schema(current))
 
-    # ------------------------------------------------------------ Wall Switch
+    # ------------------------------------------------------------ THEwallSwitch
 
     def _settings(self) -> dict[str, dict[str, dict[str, Any]]]:
         if self._ws is None:
@@ -198,7 +198,7 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         return self.async_show_menu(step_id="ws_slots", menu_options=menu)
 
     async def async_step_ws_save(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Store the Wall Switch settings."""
+        """Store the THEwallSwitch settings."""
         return self.async_create_entry(data={**self.config_entry.options, CONF_WALLSWITCH: self._settings()})
 
     async def _open_slot(self, slot: int) -> ConfigFlowResult:

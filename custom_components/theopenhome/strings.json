@@ -23,7 +23,7 @@
         "description": "What do you want to change?",
         "menu_options": {
           "modules": "Modules (packages to install)",
-          "wallswitch": "Wall Switch (knobs and toggle switches)"
+          "wallswitch": "THEwallSwitch (knobs and toggle switches)"
         }
       },
       "modules": {
@@ -37,14 +37,14 @@
         }
       },
       "wallswitch": {
-        "title": "Wall Switch",
-        "description": "Choose the Wall Switch controller.",
+        "title": "THEwallSwitch",
+        "description": "Choose the THEwallSwitch controller.",
         "data": {
           "controller": "Controller"
         }
       },
       "ws_slots": {
-        "title": "Wall Switch",
+        "title": "THEwallSwitch",
         "description": "The modules the controller has found, by I2C address (DIP switch). Choose a module to set it up. A new module on the same address takes over the settings."
       },
       "ws_knob": {
@@ -108,7 +108,7 @@
       }
     },
     "abort": {
-      "no_wallswitch": "No Wall Switch controller found. Add it in Settings → Devices & services first (it shows up as a discovered ESPHome device).",
+      "no_wallswitch": "No THEwallSwitch controller found. Add it in Settings → Devices & services first (it shows up as a discovered ESPHome device).",
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address."
     }
   },
@@ -206,15 +206,15 @@
       "description": "The configuration check failed after THEopenHome changed configuration.yaml, so it was restored from {backup}. Errors:\n\n{errors}"
     },
     "wallswitch_new_module": {
-      "title": "Wall Switch: new {module} on {address}",
-      "description": "{controller} found a {module} on address {address}. Set it up in Settings → Devices & services → THEopenHome → Configure → Wall Switch."
+      "title": "THEwallSwitch: new {module} on {address}",
+      "description": "{controller} found a {module} on address {address}. Set it up in Settings → Devices & services → THEopenHome → Configure → THEwallSwitch."
     },
     "wallswitch_missing_module": {
-      "title": "Wall Switch: {name} not found",
+      "title": "THEwallSwitch: {name} not found",
       "description": "{controller} no longer finds the module on address {address} ({name}). Check the cable and the DIP switch. The settings are kept until the module is back."
     },
     "wallswitch_toggle_fault": {
-      "title": "Wall Switch: check the wiring of {name}",
+      "title": "THEwallSwitch: check the wiring of {name}",
       "description": "Toggle {toggle} on address {address} has no contact closed, or both. Check the wires to COM, L1 and L2. The toggle switches nothing until it is fixed."
     }
   }

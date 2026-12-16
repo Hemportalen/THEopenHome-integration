@@ -43,12 +43,12 @@ Updates show up in HACS. After an update, restart once to get the new integratio
 
 Devices are found through areas, device classes and labels, so no package names a real device. Each module's README in `/config/packages/theopenhome/<module>/` explains what it needs.
 
-## Wall Switch
+## THEwallSwitch
 
-THEopenHome's [Wall Switch](https://github.com/Hemportalen/THEopenHome/tree/main/Wall%20Switch) is an ESP32 controller with Ethernet (PoE) that reads up to 8 THEsmartKnob and THEtoggleSwitches modules. The integration decides what they do:
+THEopenHome's [THEwallSwitch](https://github.com/Hemportalen/THEopenHome/tree/main/THEwallSwitch) is an ESP32 controller with Ethernet (PoE) that reads up to 8 THEsmartKnob and THEtoggleSwitches modules. The integration decides what they do:
 
 1. Add the controller in **Settings → Devices & services** (it shows up as a discovered ESPHome device).
-2. Open **THEopenHome → Configure → Wall Switch**. Every module the controller has found is listed by its I2C address.
+2. Open **THEopenHome → Configure → THEwallSwitch**. Every module the controller has found is listed by its I2C address.
 3. Choose a name, a room and a category for each module, then what it controls.
 
 | THEsmartKnob | Turn | Press |
