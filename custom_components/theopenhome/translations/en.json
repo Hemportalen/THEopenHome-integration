@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "THEopenHome",
+        "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
+        "data": {
+          "modules": "Modules"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "THEopenHome is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "THEopenHome",
+        "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
+        "data": {
+          "modules": "Modules"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+        }
+      }
+    }
+  },
+  "selector": {
+    "modules": {
+      "options": {
+        "presence": "Presence (Everything Presence One per room)",
+        "lighting": "Lighting (scenes and evening mode)",
+        "climate": "Climate (floor heating, ventilation)",
+        "energy": "Energy (electricity price, solar, battery)",
+        "security": "Security (alarm, locks, gate, cameras)",
+        "outdoor": "Outdoor (weather, pool, garden)",
+        "household": "Household (robot vacuum, lawn mower)",
+        "media": "Media (speakers, Follow me)",
+        "panels": "Wall panels",
+        "assistant": "Assistant (local AI, voice)"
+      }
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Restart to load THEopenHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "THEopenHome changed its files ({added} added, {updated} updated, {removed} removed). Restart Home Assistant to load them?"
+          }
+        }
+      }
+    },
+    "missing_secrets": {
+      "title": "Fill in secrets.yaml for THEopenHome",
+      "description": "THEopenHome added placeholder values to secrets.yaml for: {keys}. Replace them with your own values and restart Home Assistant."
+    },
+    "configuration_not_updated": {
+      "title": "Add THEopenHome to configuration.yaml",
+      "description": "configuration.yaml already sets these keys in another way, so THEopenHome did not change it. Make sure it contains:\n\n```yaml\n{lines}\n```"
+    },
+    "config_check_failed": {
+      "title": "THEopenHome: configuration check failed",
+      "description": "The configuration check found errors. Fix them before you restart:\n\n{errors}"
+    },
+    "restored": {
+      "title": "THEopenHome: configuration.yaml restored",
+      "description": "The configuration check failed after THEopenHome changed configuration.yaml, so it was restored from {backup}. Errors:\n\n{errors}"
+    }
+  }
+}

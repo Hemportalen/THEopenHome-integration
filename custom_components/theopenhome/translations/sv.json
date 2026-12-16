@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "THEopenHome",
+        "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
+        "data": {
+          "modules": "Moduler"
+        },
+        "data_description": {
+          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "THEopenHome är redan installerat."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "THEopenHome",
+        "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
+        "data": {
+          "modules": "Moduler"
+        },
+        "data_description": {
+          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
+        }
+      }
+    }
+  },
+  "selector": {
+    "modules": {
+      "options": {
+        "presence": "Närvaro (Everything Presence One per rum)",
+        "lighting": "Belysning (scener och kvällsläge)",
+        "climate": "Klimat (golvvärme, ventilation)",
+        "energy": "Energi (elpris, solceller, batteri)",
+        "security": "Säkerhet (larm, lås, grind, kameror)",
+        "outdoor": "Ute (väder, pool, trädgård)",
+        "household": "Hushåll (robotdammsugare, gräsklippare)",
+        "media": "Media (högtalare, Följ mig)",
+        "panels": "Väggpaneler",
+        "assistant": "Assistent (lokal AI, röst)"
+      }
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Starta om för att läsa in THEopenHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Starta om Home Assistant",
+            "description": "THEopenHome har ändrat sina filer ({added} tillagda, {updated} uppdaterade, {removed} borttagna). Vill du starta om Home Assistant för att läsa in dem?"
+          }
+        }
+      }
+    },
+    "missing_secrets": {
+      "title": "Fyll i secrets.yaml för THEopenHome",
+      "description": "THEopenHome har lagt till platshållare i secrets.yaml för: {keys}. Byt ut dem mot dina egna värden och starta om Home Assistant."
+    },
+    "configuration_not_updated": {
+      "title": "Lägg till THEopenHome i configuration.yaml",
+      "description": "configuration.yaml sätter redan de här nycklarna på ett annat sätt, så THEopenHome ändrade den inte. Se till att den innehåller:\n\n```yaml\n{lines}\n```"
+    },
+    "config_check_failed": {
+      "title": "THEopenHome: konfigurationskontrollen misslyckades",
+      "description": "Konfigurationskontrollen hittade fel. Rätta dem innan du startar om:\n\n{errors}"
+    },
+    "restored": {
+      "title": "THEopenHome: configuration.yaml återställd",
+      "description": "Konfigurationskontrollen misslyckades efter att THEopenHome ändrat configuration.yaml, så den återställdes från {backup}. Fel:\n\n{errors}"
+    }
+  }
+}

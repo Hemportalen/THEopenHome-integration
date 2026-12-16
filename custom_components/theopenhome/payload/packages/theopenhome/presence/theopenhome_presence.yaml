@@ -1,0 +1,163 @@
+# THEopenHome – Presence
+#
+# One Everything Presence One (EP1) per room. It says that someone is in a room,
+# never who. Phones and people are not used here.
+#
+# Per room:
+# 1. Add the EP1 in ESPHome and name it after the room, for example `ep1-kitchen`.
+#    That gives entities such as:
+#      binary_sensor.ep1_kitchen_occupancy   occupancy, mmWave + PIR combined (used here)
+#      binary_sensor.ep1_kitchen_mmwave      occupancy, mmWave only
+#      binary_sensor.ep1_kitchen_pir         motion
+#    The EP1's light, temperature and humidity sensors are not used by THEopenHome
+#    (other sensors are planned for that). You can disable them in Home Assistant.
+# 2. Assign the EP1 device to the room's area. Nothing else is needed: everything is
+#    found through the area. Any binary sensor with device class occupancy or presence
+#    in an area counts, so another sensor (or the panel's own) works the same way.
+#
+# What this package gives the other packages:
+# - sensor.theopenhome_presence: rooms with presence now (attribute `occupied`) and
+#   rooms that had presence within the vacancy delay (attribute `active`)
+# - binary_sensor.theopenhome_someone_home: someone is in a room, or a person is home
+# - events, so packages can react per room without knowing the rooms:
+#     theopenhome_area_occupied  {area: kitchen}  a room got presence
+#     theopenhome_area_vacant    {area: kitchen}  a room has been empty for the delay
+#
+# "Follow me" for music lives in media and reads the same sensors.
+
+input_number:
+  theopenhome_presence_vacant_delay:
+    name: "THEopenHome room empty after"
+    icon: mdi:timer-sand
+    min: 0.5
+    max: 30
+    step: 0.5
+    unit_of_measurement: min
+    mode: box
+
+template:
+  - sensor:
+      - name: "THEopenHome presence"
+        unique_id: theopenhome_presence
+        icon: mdi:home-account
+        state: >
+          {{ states.binary_sensor
+             | selectattr('state', 'eq', 'on')
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'in', ['occupancy', 'presence'])
+             | map(attribute='entity_id') | map('area_id') | reject('none') | unique | list | count }}
+        attributes:
+          # Rooms with presence right now.
+          occupied: >
+            {%- set ns = namespace(areas=[]) -%}
+            {%- for s in states.binary_sensor
+                if s.state == 'on'
+                and s.attributes.device_class in ['occupancy', 'presence']
+                and area_id(s.entity_id) -%}
+              {%- set ns.areas = ns.areas + [area_id(s.entity_id)] -%}
+            {%- endfor -%}
+            {{ ns.areas | unique | sort | list }}
+          # Rooms with presence now, or within the vacancy delay.
+          active: >
+            {%- set delay = states('input_number.theopenhome_presence_vacant_delay') | float(2) * 60 -%}
+            {%- set ns = namespace(areas=[]) -%}
+            {%- for s in states.binary_sensor
+                if s.attributes.device_class in ['occupancy', 'presence']
+                and area_id(s.entity_id)
+                and (s.state == 'on' or (s.state == 'off' and (now() - s.last_changed).total_seconds() < delay)) -%}
+              {%- set ns.areas = ns.areas + [area_id(s.entity_id)] -%}
+            {%- endfor -%}
+            {{ ns.areas | unique | sort | list }}
+          # Every room that has a presence sensor.
+          rooms: >
+            {%- set ns = namespace(areas=[]) -%}
+            {%- for s in states.binary_sensor
+                if s.attributes.device_class in ['occupancy', 'presence'] and area_id(s.entity_id) -%}
+              {%- set ns.areas = ns.areas + [area_id(s.entity_id)] -%}
+            {%- endfor -%}
+            {{ ns.areas | unique | sort | list }}
+
+  - binary_sensor:
+      # No device class on purpose: an occupancy sensor would be counted as a room
+      # if someone gave it an area.
+      - name: "THEopenHome someone home"
+        unique_id: theopenhome_someone_home
+        icon: mdi:home-heart
+        state: >
+          {{ (state_attr('sensor.theopenhome_presence', 'occupied') or []) | count > 0
+             or states.person | selectattr('state', 'eq', 'home') | list | count > 0 }}
+        delay_off:
+          minutes: 5
+
+automation:
+  - id: theopenhome_presence_defaults
+    alias: "THEopenHome – Närvaro: standardvärden"
+    description: Sets the presence helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'presence' not in (state_attr('sensor.theopenhome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 1
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.theopenhome_presence_vacant_delay
+        data:
+          value: 2
+      - event: theopenhome_defaults_applied
+        event_data:
+          package: presence
+
+  - id: theopenhome_presence_events
+    alias: "THEopenHome – Närvaro per rum"
+    description: >
+      Fires theopenhome_area_occupied when a room gets presence, and
+      theopenhome_area_vacant when it has been empty for the vacancy delay.
+    mode: parallel
+    max: 30
+    triggers:
+      - trigger: state
+        entity_id: sensor.theopenhome_presence
+        attribute: occupied
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.to_state is not none }}"
+    actions:
+      - variables:
+          before: "{{ trigger.from_state.attributes.occupied | default([]) | list }}"
+          after: "{{ trigger.to_state.attributes.occupied | default([]) | list }}"
+          added: "{{ after | reject('in', before) | list }}"
+          removed: "{{ before | reject('in', after) | list }}"
+          delay: "{{ (states('input_number.theopenhome_presence_vacant_delay') | float(2) * 60) | int }}"
+      - repeat:
+          for_each: "{{ added }}"
+          sequence:
+            - event: theopenhome_area_occupied
+              event_data:
+                area: "{{ repeat.item }}"
+      - if: "{{ removed | count > 0 }}"
+        then:
+          - delay:
+              seconds: "{{ delay }}"
+          # Only rooms that are still empty, and have been for the whole delay. If
+          # someone came back and left again, a later run sends the event.
+          - repeat:
+              for_each: "{{ removed }}"
+              sequence:
+                - variables:
+                    empty_for: >
+                      {%- set n = namespace(t=none, on=false) -%}
+                      {%- for s in states.binary_sensor
+                          | selectattr('entity_id', 'in', area_entities(repeat.item))
+                          if s.attributes.device_class in ['occupancy', 'presence'] -%}
+                        {%- if s.state == 'on' -%}{%- set n.on = true -%}{%- endif -%}
+                        {%- if n.t is none or s.last_changed > n.t -%}{%- set n.t = s.last_changed -%}{%- endif -%}
+                      {%- endfor -%}
+                      {{ -1 if n.on or n.t is none else (now() - n.t).total_seconds() | int }}
+                - if: "{{ empty_for | int >= delay - 1 }}"
+                  then:
+                    - event: theopenhome_area_vacant
+                      event_data:
+                        area: "{{ repeat.item }}"

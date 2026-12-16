@@ -1,0 +1,328 @@
+# THEopenHome – Energy
+#
+# Electricity price with forecast, power per room, and solar, battery and grid.
+#
+# Price
+# - Add the Nord Pool integration (Settings → Devices & services) for your price area,
+#   for example SE3, in SEK. Nothing else: the integration is found automatically.
+# - sensor.theopenhome_electricity_price is the full price per kWh right now: spot
+#   price plus grid fee and energy tax, plus VAT. The fees are helpers below; set them
+#   from your grid contract. Attribute `forecast` has every quarter hour from now
+#   until the end of tomorrow (tomorrow's prices come at about 13:00).
+# - binary_sensor.theopenhome_electricity_cheap is on during the cheapest hours of
+#   the day. Pool pump and other flexible loads use it.
+# - Use sensor.theopenhome_electricity_price as the price in the Energy dashboard.
+#
+# Power and energy (labels, Settings → Labels)
+#   theopenhome_grid_import  the meter's import: power (W) and energy (kWh)
+#   theopenhome_grid_export  the meter's export: power (W) and energy (kWh)
+#   theopenhome_solar        solar production: power (W) and energy (kWh)
+#   theopenhome_battery      home battery: power (W, positive when charging) and level (%)
+# A meter reader on the HAN port (P1) gives import and export. Sensors are picked by
+# their device class, so power and energy can share the label.
+#
+# Power per room: every power sensor (W) in an area, summed per area. Sensors with
+# one of the labels above are left out.
+
+input_number:
+  theopenhome_energy_grid_fee:
+    name: "THEopenHome grid fee"
+    icon: mdi:transmission-tower
+    min: 0
+    max: 200
+    step: 0.01
+    unit_of_measurement: öre/kWh
+    mode: box
+  theopenhome_energy_tax:
+    name: "THEopenHome energy tax"
+    icon: mdi:bank
+    min: 0
+    max: 200
+    step: 0.01
+    unit_of_measurement: öre/kWh
+    mode: box
+  theopenhome_energy_supplier_fee:
+    name: "THEopenHome supplier fee"
+    icon: mdi:handshake
+    min: 0
+    max: 100
+    step: 0.01
+    unit_of_measurement: öre/kWh
+    mode: box
+  theopenhome_energy_vat:
+    name: "THEopenHome VAT"
+    icon: mdi:percent
+    min: 0
+    max: 50
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+  theopenhome_energy_cheap_hours:
+    name: "THEopenHome cheap hours per day"
+    icon: mdi:clock-check-outline
+    min: 1
+    max: 24
+    step: 1
+    unit_of_measurement: h
+    mode: box
+
+template:
+  # Price now and forecast, from Nord Pool.
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: theopenhome_energy_refresh
+      - trigger: state
+        entity_id:
+          - input_number.theopenhome_energy_grid_fee
+          - input_number.theopenhome_energy_tax
+          - input_number.theopenhome_energy_supplier_fee
+          - input_number.theopenhome_energy_vat
+          - input_number.theopenhome_energy_cheap_hours
+    conditions:
+      - "{{ integration_entities('nordpool') | count > 0 }}"
+    actions:
+      - delay:
+          seconds: 2
+      - variables:
+          entry: "{{ integration_entities('nordpool') | map('config_entry_id') | reject('none') | first | default('') }}"
+      - action: nordpool.get_prices_for_date
+        continue_on_error: true
+        data:
+          config_entry: "{{ entry }}"
+          date: "{{ now().date() }}"
+        response_variable: today
+      - action: nordpool.get_prices_for_date
+        continue_on_error: true
+        data:
+          config_entry: "{{ entry }}"
+          date: "{{ (now() + timedelta(days=1)).date() }}"
+        response_variable: tomorrow
+      - variables:
+          rows: >
+            {%- set fees = (states('input_number.theopenhome_energy_grid_fee') | float(0)
+                + states('input_number.theopenhome_energy_tax') | float(0)
+                + states('input_number.theopenhome_energy_supplier_fee') | float(0)) / 100 -%}
+            {%- set vat = 1 + states('input_number.theopenhome_energy_vat') | float(25) / 100 -%}
+            {%- set a = (today | default({})).values() | list -%}
+            {%- set b = (tomorrow | default({})).values() | list -%}
+            {%- set raw = (a[0] if a | count > 0 else []) + (b[0] if b | count > 0 else []) -%}
+            {%- set ns = namespace(out=[]) -%}
+            {%- for r in raw if r.price is number -%}
+              {%- set ns.out = ns.out + [{
+                  'start': (r.start | as_datetime | as_local).isoformat(),
+                  'end': (r.end | as_datetime | as_local).isoformat(),
+                  'spot': (r.price / 1000) | round(4),
+                  'price': ((r.price / 1000 + fees) * vat) | round(4)}] -%}
+            {%- endfor -%}
+            {{ ns.out }}
+          current: >
+            {{ rows | selectattr('start', 'le', now().isoformat()) | selectattr('end', 'gt', now().isoformat())
+               | list | first | default(none) }}
+          today_rows: "{{ rows | selectattr('start', 'match', now().date() | string) | list }}"
+          cheap: >
+            {%- set slot = 15 if today_rows | count > 30 else 60 -%}
+            {%- set n = (states('input_number.theopenhome_energy_cheap_hours') | float(6) * 60 / slot) | int -%}
+            {{ (today_rows | sort(attribute='price'))[:n] | map(attribute='start') | sort | list }}
+    sensor:
+      - name: "THEopenHome electricity price"
+        unique_id: theopenhome_electricity_price
+        icon: mdi:currency-usd
+        unit_of_measurement: SEK/kWh
+        state_class: measurement
+        state: "{{ current.price if current else none }}"
+        availability: "{{ current is not none }}"
+        attributes:
+          spot: "{{ current.spot if current else none }}"
+          average_today: "{{ (today_rows | map(attribute='price') | average) | round(4) if today_rows else none }}"
+          min_today: "{{ today_rows | map(attribute='price') | min if today_rows else none }}"
+          max_today: "{{ today_rows | map(attribute='price') | max if today_rows else none }}"
+          level: >
+            {%- if current and today_rows -%}
+              {%- set avg = today_rows | map(attribute='price') | average -%}
+              {%- if current.start in cheap -%}cheap
+              {%- elif current.price > avg * 1.25 -%}expensive
+              {%- else -%}normal
+              {%- endif -%}
+            {%- else -%}unknown
+            {%- endif -%}
+          cheap_slots: "{{ cheap }}"
+          tomorrow_available: "{{ rows | selectattr('start', 'match', (now() + timedelta(days=1)).date() | string) | list | count > 0 }}"
+          # [[start, price], ...] from now on, kept short so history can store it.
+          forecast: >
+            {%- set ns = namespace(out=[]) -%}
+            {%- for r in rows if r.end > now().isoformat() -%}
+              {%- set ns.out = ns.out + [[r.start[:16], r.price]] -%}
+            {%- endfor -%}
+            {{ ns.out }}
+
+  - binary_sensor:
+      - name: "THEopenHome electricity cheap"
+        unique_id: theopenhome_electricity_cheap
+        icon: mdi:cash-check
+        state: "{{ state_attr('sensor.theopenhome_electricity_price', 'level') == 'cheap' }}"
+        availability: "{{ has_value('sensor.theopenhome_electricity_price') }}"
+
+  - sensor:
+      # Grid power: import minus export. Negative when the house sells.
+      - name: "THEopenHome grid power"
+        unique_id: theopenhome_grid_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >
+          {%- macro watts(label) -%}
+            {%- set ns = namespace(v=0) -%}
+            {%- for s in states.sensor | selectattr('entity_id', 'in', label_entities(label))
+                if s.attributes.device_class == 'power' and is_number(s.state) -%}
+              {%- set ns.v = ns.v + s.state | float * {'W': 1, 'kW': 1000, 'MW': 1000000}.get(s.attributes.unit_of_measurement, 1) -%}
+            {%- endfor -%}
+            {{ ns.v }}
+          {%- endmacro -%}
+          {{ (watts('theopenhome_grid_import') | float - watts('theopenhome_grid_export') | float) | round(0) }}
+        availability: "{{ label_entities('theopenhome_grid_import') | count > 0 }}"
+
+      - name: "THEopenHome solar power"
+        unique_id: theopenhome_solar_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >
+          {%- set ns = namespace(v=0) -%}
+          {%- for s in states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_solar'))
+              if s.attributes.device_class == 'power' and is_number(s.state) -%}
+            {%- set ns.v = ns.v + s.state | float * {'W': 1, 'kW': 1000, 'MW': 1000000}.get(s.attributes.unit_of_measurement, 1) -%}
+          {%- endfor -%}
+          {{ ns.v | round(0) }}
+        availability: "{{ label_entities('theopenhome_solar') | count > 0 }}"
+
+      - name: "THEopenHome battery power"
+        unique_id: theopenhome_battery_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >
+          {%- set ns = namespace(v=0) -%}
+          {%- for s in states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_battery'))
+              if s.attributes.device_class == 'power' and is_number(s.state) -%}
+            {%- set ns.v = ns.v + s.state | float * {'W': 1, 'kW': 1000, 'MW': 1000000}.get(s.attributes.unit_of_measurement, 1) -%}
+          {%- endfor -%}
+          {{ ns.v | round(0) }}
+        availability: "{{ label_entities('theopenhome_battery') | count > 0 }}"
+
+      - name: "THEopenHome battery level"
+        unique_id: theopenhome_battery_level
+        unit_of_measurement: "%"
+        device_class: battery
+        state_class: measurement
+        state: >
+          {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_battery'))
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'battery')
+             | map(attribute='state') | select('is_number') | map('float') | list | average(none) }}
+        availability: >
+          {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_battery'))
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'battery') | list | count > 0 }}
+
+      # Energy bought from the grid, as one sensor, for the monthly cost below.
+      - name: "THEopenHome grid import energy"
+        unique_id: theopenhome_grid_import_energy
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total_increasing
+        state: >
+          {%- set ns = namespace(v=none) -%}
+          {%- for s in states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_grid_import'))
+              if s.attributes.device_class == 'energy' and is_number(s.state) -%}
+            {%- set ns.v = (ns.v or 0) + s.state | float * {'Wh': 0.001, 'kWh': 1, 'MWh': 1000}.get(s.attributes.unit_of_measurement, 1) -%}
+          {%- endfor -%}
+          {{ ns.v | round(3) if ns.v is not none else none }}
+        availability: >
+          {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_grid_import'))
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'energy')
+             | map(attribute='state') | select('is_number') | list | count > 0 }}
+
+      # Power per room: every power sensor in an area, except the meter, solar and battery.
+      - name: "THEopenHome power by room"
+        unique_id: theopenhome_power_by_room
+        icon: mdi:home-lightning-bolt
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: "{{ (this.attributes.rooms | default({})).values() | sum | round(0) }}"
+        attributes:
+          rooms: >
+            {%- set skip = label_entities('theopenhome_grid_import') | list + label_entities('theopenhome_grid_export') | list
+                         + label_entities('theopenhome_solar') | list + label_entities('theopenhome_battery') | list -%}
+            {%- set ns = namespace(rooms={}) -%}
+            {%- for s in states.sensor
+                if s.attributes.device_class == 'power' and is_number(s.state)
+                and s.entity_id not in skip and area_id(s.entity_id) -%}
+              {%- set a = area_id(s.entity_id) -%}
+              {%- set w = s.state | float * {'W': 1, 'kW': 1000, 'MW': 1000000}.get(s.attributes.unit_of_measurement, 1) -%}
+              {%- set ns.rooms = dict(ns.rooms, **{a: ((ns.rooms.get(a, 0) + w) | round(0))}) -%}
+            {%- endfor -%}
+            {{ ns.rooms }}
+
+  # Cost of electricity bought this month: energy bought times the price at the time.
+  # Survives restarts and starts over on the first of the month.
+  - triggers:
+      - trigger: state
+        entity_id: sensor.theopenhome_grid_import_energy
+    sensor:
+      - name: "THEopenHome electricity cost this month"
+        unique_id: theopenhome_electricity_cost_month
+        icon: mdi:cash-multiple
+        unit_of_measurement: SEK
+        device_class: monetary
+        state_class: total
+        state: >
+          {%- set month = now().strftime('%Y-%m') -%}
+          {%- set before = this.state | float(0) if this.attributes.month | default('') == month else 0 -%}
+          {%- set f = trigger.from_state.state if trigger.from_state else none -%}
+          {%- set t = trigger.to_state.state if trigger.to_state else none -%}
+          {%- set price = states('sensor.theopenhome_electricity_price') | float(0) -%}
+          {%- if is_number(f) and is_number(t) and t | float >= f | float -%}
+            {{ (before + (t | float - f | float) * price) | round(2) }}
+          {%- else -%}
+            {{ before | round(2) }}
+          {%- endif -%}
+        attributes:
+          month: "{{ now().strftime('%Y-%m') }}"
+
+automation:
+  - id: theopenhome_energy_defaults
+    alias: "THEopenHome – Energi: standardvärden"
+    description: >
+      Sets the energy helpers once, the first time the package starts. The fees are
+      examples; set them from your own grid and electricity contracts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'energy' not in (state_attr('sensor.theopenhome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 4
+      - repeat:
+          for_each:
+            - { entity: input_number.theopenhome_energy_grid_fee, value: 25 }
+            - { entity: input_number.theopenhome_energy_tax, value: 36 }
+            - { entity: input_number.theopenhome_energy_supplier_fee, value: 5 }
+            - { entity: input_number.theopenhome_energy_vat, value: 25 }
+            - { entity: input_number.theopenhome_energy_cheap_hours, value: 6 }
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                value: "{{ repeat.item.value }}"
+      - event: theopenhome_defaults_applied
+        event_data:
+          package: energy

@@ -1,0 +1,272 @@
+# THEopenHome – Household
+#
+# Robot vacuum and lawn mower: schedules, rain, and notifications.
+# Every vacuum and lawn_mower entity is used; nothing is named here. Rooms, zones
+# and no-go areas are set in the robot's own app or integration, since they are
+# different for each make.
+#
+# Robot vacuum
+# - Cleans once a day when the house is empty: the house mode is away, or no one has
+#   been in any room for 15 minutes. Only between the start and end times.
+# - Comes back to the dock when someone gets home, if
+#   input_boolean.theopenhome_vacuum_dock_on_arrival is on.
+# - "Cleaned today" is kept in input_datetime.theopenhome_vacuum_last_run.
+#
+# Lawn mower
+# - Mows between the start and end times on the selected days, not when it rains
+#   (outdoor package). Docks when it starts to rain, at the end time and at night.
+#
+# A notification when a robot reports an error.
+# Pause either robot with its paused helper.
+
+input_boolean:
+  theopenhome_vacuum_paused:
+    name: "THEopenHome robot vacuum paused"
+    icon: mdi:robot-vacuum-off
+  theopenhome_vacuum_dock_on_arrival:
+    name: "THEopenHome robot vacuum docks when someone gets home"
+    icon: mdi:home-import-outline
+  theopenhome_mower_paused:
+    name: "THEopenHome lawn mower paused"
+    icon: mdi:robot-mower-outline
+
+input_datetime:
+  theopenhome_vacuum_start:
+    name: "THEopenHome robot vacuum earliest"
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  theopenhome_vacuum_end:
+    name: "THEopenHome robot vacuum latest"
+    icon: mdi:clock-end
+    has_date: false
+    has_time: true
+  theopenhome_vacuum_last_run:
+    name: "THEopenHome robot vacuum last run"
+    icon: mdi:history
+    has_date: true
+    has_time: true
+  theopenhome_mower_start:
+    name: "THEopenHome lawn mower start"
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  theopenhome_mower_end:
+    name: "THEopenHome lawn mower end"
+    icon: mdi:clock-end
+    has_date: false
+    has_time: true
+
+input_select:
+  theopenhome_mower_days:
+    name: "THEopenHome lawn mower days"
+    icon: mdi:calendar-week
+    options:
+      - every day
+      - weekdays
+      - every other day
+      - weekends
+
+template:
+  - binary_sensor:
+      - name: "THEopenHome robot problem"
+        unique_id: theopenhome_robot_problem
+        icon: mdi:robot-confused
+        device_class: problem
+        state: >
+          {{ (states.vacuum | selectattr('state', 'eq', 'error') | list
+              + states.lawn_mower | selectattr('state', 'eq', 'error') | list) | count > 0 }}
+        attributes:
+          robots: >
+            {{ (states.vacuum | selectattr('state', 'eq', 'error') | list
+                + states.lawn_mower | selectattr('state', 'eq', 'error') | list)
+               | map(attribute='entity_id') | list }}
+
+automation:
+  - id: theopenhome_household_defaults
+    alias: "THEopenHome – Hushåll: standardvärden"
+    description: Sets the household helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'household' not in (state_attr('sensor.theopenhome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 7
+      - repeat:
+          for_each:
+            - { entity: input_datetime.theopenhome_vacuum_start, time: "09:00:00" }
+            - { entity: input_datetime.theopenhome_vacuum_end, time: "17:00:00" }
+            - { entity: input_datetime.theopenhome_mower_start, time: "10:00:00" }
+            - { entity: input_datetime.theopenhome_mower_end, time: "18:00:00" }
+          sequence:
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                time: "{{ repeat.item.time }}"
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.theopenhome_mower_days
+        data:
+          option: every day
+      - event: theopenhome_defaults_applied
+        event_data:
+          package: household
+
+  - id: theopenhome_vacuum_when_empty
+    alias: "THEopenHome – Robotdammsugare när huset är tomt"
+    description: Cleans once a day, when no one is home, between the start and end times.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_select.theopenhome_house_mode
+        to:
+          - away
+          - vacation
+        for:
+          minutes: 5
+      - trigger: state
+        entity_id: binary_sensor.theopenhome_someone_home
+        to: "off"
+        for:
+          minutes: 15
+      - trigger: time
+        at: input_datetime.theopenhome_vacuum_start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.theopenhome_vacuum_paused
+        state: "off"
+      - condition: time
+        after: input_datetime.theopenhome_vacuum_start
+        before: input_datetime.theopenhome_vacuum_end
+      - "{{ states('input_datetime.theopenhome_vacuum_last_run')[:10] != now().date() | string }}"
+      - >
+        {{ states('input_select.theopenhome_house_mode') in ['away', 'vacation']
+           or is_state('binary_sensor.theopenhome_someone_home', 'off') }}
+    actions:
+      - variables:
+          robots: "{{ states.vacuum | selectattr('state', 'eq', 'docked') | map(attribute='entity_id') | list }}"
+      - condition: template
+        value_template: "{{ robots | count > 0 }}"
+      - action: vacuum.start
+        continue_on_error: true
+        target:
+          entity_id: "{{ robots }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.theopenhome_vacuum_last_run
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+
+  - id: theopenhome_vacuum_dock_on_arrival
+    alias: "THEopenHome – Robotdammsugare till laddstationen vid hemkomst"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.theopenhome_someone_home
+        to: "on"
+      - trigger: state
+        entity_id: input_select.theopenhome_house_mode
+        to: home
+    conditions:
+      - condition: state
+        entity_id: input_boolean.theopenhome_vacuum_dock_on_arrival
+        state: "on"
+    actions:
+      - variables:
+          robots: "{{ states.vacuum | selectattr('state', 'eq', 'cleaning') | map(attribute='entity_id') | list }}"
+      - condition: template
+        value_template: "{{ robots | count > 0 }}"
+      - action: vacuum.return_to_base
+        continue_on_error: true
+        target:
+          entity_id: "{{ robots }}"
+
+  - id: theopenhome_mower_schedule
+    alias: "THEopenHome – Robotgräsklippare"
+    description: >
+      Mows between the start and end times on the selected days when it is not raining.
+      Docks when it starts to rain, at the end time and at night. Starts again when the
+      rain has stopped, if there is time left.
+    mode: queued
+    triggers:
+      - trigger: time
+        id: start
+        at: input_datetime.theopenhome_mower_start
+      - trigger: state
+        id: start
+        entity_id: binary_sensor.theopenhome_outdoor_raining
+        to: "off"
+      - trigger: state
+        id: dock
+        entity_id: binary_sensor.theopenhome_outdoor_raining
+        to: "on"
+      - trigger: time
+        id: dock
+        at: input_datetime.theopenhome_mower_end
+      - trigger: state
+        id: dock
+        entity_id: input_select.theopenhome_house_mode
+        to: night
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: start
+              - condition: state
+                entity_id: input_boolean.theopenhome_mower_paused
+                state: "off"
+              - condition: time
+                after: input_datetime.theopenhome_mower_start
+                before: input_datetime.theopenhome_mower_end
+              - "{{ not is_state('binary_sensor.theopenhome_outdoor_raining', 'on') }}"
+              - >
+                {%- set days = states('input_select.theopenhome_mower_days') -%}
+                {%- set wd = now().weekday() -%}
+                {{ days == 'every day'
+                   or (days == 'weekdays' and wd < 5)
+                   or (days == 'weekends' and wd >= 5)
+                   or (days == 'every other day' and now().toordinal() % 2 == 0) }}
+            sequence:
+              - variables:
+                  mowers: "{{ states.lawn_mower | selectattr('state', 'in', ['docked', 'paused']) | map(attribute='entity_id') | list }}"
+              - if: "{{ mowers | count > 0 }}"
+                then:
+                  - action: lawn_mower.start_mowing
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ mowers }}"
+          - conditions:
+              - condition: trigger
+                id: dock
+            sequence:
+              - variables:
+                  mowers: "{{ states.lawn_mower | selectattr('state', 'in', ['mowing', 'paused', 'returning']) | map(attribute='entity_id') | list }}"
+              - if: "{{ mowers | count > 0 }}"
+                then:
+                  - action: lawn_mower.dock
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ mowers }}"
+
+  - id: theopenhome_robot_problem
+    alias: "THEopenHome – Robot behöver hjälp"
+    description: Notifies when the robot vacuum or the lawn mower reports an error.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.theopenhome_robot_problem
+        to: "on"
+        for:
+          minutes: 1
+    actions:
+      - action: script.theopenhome_notify
+        data:
+          title: "Robot behöver hjälp"
+          message: >
+            {{ state_attr('binary_sensor.theopenhome_robot_problem', 'robots')
+               | map('state_attr', 'friendly_name') | join(', ') }} har stannat med ett fel.
+          tag: theopenhome_robot_problem

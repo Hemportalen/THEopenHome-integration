@@ -1,0 +1,353 @@
+# THEopenHome – Outdoor
+#
+# Weather station (Ecowitt), pool temperature and water quality, pump, pool heating
+# and garden lighting.
+#
+# Weather
+# - Add the Ecowitt integration (local push from the gateway). Outdoor temperature,
+#   rain rate and wind gust are found among its entities. Without Ecowitt, the first
+#   weather entity is used for the temperature.
+# - binary_sensor.theopenhome_outdoor_raining and _windy are used by household (the
+#   lawn mower docks when it rains) and can be used by awnings and the panels.
+#
+# Pool (labels, Settings → Labels)
+#   theopenhome_pool         the pool's sensors: water temperature, pH (device class
+#                            ph), free chlorine (mg/L or ppm) and ORP (mV)
+#   theopenhome_pool_pump    the circulation pump (switch)
+#   theopenhome_pool_heater  the pool heater or heat pump (switch or climate)
+# - The pump runs the set number of hours a day, in the cheapest hours (energy
+#   package). It always gets its hours: if the day is running out, it runs anyway.
+# - The heater runs while the pump runs and the water is below the target.
+# - sensor.theopenhome_pool_quality: ok, check or unknown, with the reason.
+# - Turn the pool off for the winter with input_boolean.theopenhome_pool_season (off).
+#
+# Garden lighting: lights with the label theopenhome_garden. On at sunset, off at the
+# set time or when the house goes to night.
+
+input_boolean:
+  theopenhome_pool_season:
+    name: "THEopenHome pool season"
+    icon: mdi:pool
+  theopenhome_garden_lighting:
+    name: "THEopenHome garden lighting automatic"
+    icon: mdi:outdoor-lamp
+
+input_number:
+  theopenhome_pool_target:
+    name: "THEopenHome pool temperature"
+    icon: mdi:pool-thermometer
+    min: 15
+    max: 35
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  theopenhome_pool_pump_hours:
+    name: "THEopenHome pool pump hours per day"
+    icon: mdi:pump
+    min: 0
+    max: 24
+    step: 0.5
+    unit_of_measurement: h
+    mode: box
+  theopenhome_outdoor_wind_limit:
+    name: "THEopenHome windy above"
+    icon: mdi:weather-windy
+    min: 2
+    max: 30
+    step: 0.5
+    unit_of_measurement: m/s
+    mode: box
+
+input_datetime:
+  theopenhome_garden_lighting_off:
+    name: "THEopenHome garden lighting off"
+    icon: mdi:outdoor-lamp
+    has_date: false
+    has_time: true
+
+template:
+  - sensor:
+      - name: "THEopenHome outdoor temperature"
+        unique_id: theopenhome_outdoor_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        state: >
+          {%- set s = integration_entities('ecowitt') | select('match', 'sensor\\..*outdoor_temperature')
+                     | select('has_value') | list -%}
+          {%- if s | count > 0 -%}
+            {{ states(s[0]) | float }}
+          {%- else -%}
+            {{ states.weather | map(attribute='attributes.temperature') | select('is_number') | first | default(none) }}
+          {%- endif -%}
+        availability: >
+          {{ integration_entities('ecowitt') | select('match', 'sensor\\..*outdoor_temperature') | select('has_value') | list | count > 0
+             or states.weather | map(attribute='attributes.temperature') | select('is_number') | list | count > 0 }}
+
+      - name: "THEopenHome pool water temperature"
+        unique_id: theopenhome_pool_water_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        state: >
+          {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_pool'))
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'temperature')
+             | map(attribute='state') | select('is_number') | map('float') | first | default(none) }}
+        availability: >
+          {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_pool'))
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'temperature')
+             | map(attribute='state') | select('is_number') | list | count > 0 }}
+
+      - name: "THEopenHome pool quality"
+        unique_id: theopenhome_pool_quality
+        icon: >
+          {{ 'mdi:water-check' if this.state == 'ok' else 'mdi:water-alert' }}
+        state: >
+          {%- set pool = states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_pool')) | list -%}
+          {%- set ph = pool | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', 'ph')
+                     | map(attribute='state') | select('is_number') | map('float') | first | default(none) -%}
+          {%- set cl = pool | selectattr('attributes.unit_of_measurement', 'defined')
+                     | selectattr('attributes.unit_of_measurement', 'in', ['mg/L', 'ppm'])
+                     | map(attribute='state') | select('is_number') | map('float') | first | default(none) -%}
+          {%- set orp = pool | selectattr('attributes.unit_of_measurement', 'defined')
+                      | selectattr('attributes.unit_of_measurement', 'eq', 'mV')
+                      | map(attribute='state') | select('is_number') | map('float') | first | default(none) -%}
+          {%- if ph is none and cl is none and orp is none -%}unknown
+          {%- elif (ph is not none and not 7.0 <= ph <= 7.6)
+                or (cl is not none and not 0.5 <= cl <= 3.0)
+                or (orp is not none and orp < 650) -%}check
+          {%- else -%}ok
+          {%- endif -%}
+        attributes:
+          ph: >
+            {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_pool'))
+               | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', 'ph')
+               | map(attribute='state') | select('is_number') | map('float') | first | default(none) }}
+          chlorine: >
+            {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_pool'))
+               | selectattr('attributes.unit_of_measurement', 'defined')
+               | selectattr('attributes.unit_of_measurement', 'in', ['mg/L', 'ppm'])
+               | map(attribute='state') | select('is_number') | map('float') | first | default(none) }}
+          orp: >
+            {{ states.sensor | selectattr('entity_id', 'in', label_entities('theopenhome_pool'))
+               | selectattr('attributes.unit_of_measurement', 'defined')
+               | selectattr('attributes.unit_of_measurement', 'eq', 'mV')
+               | map(attribute='state') | select('is_number') | map('float') | first | default(none) }}
+
+  - binary_sensor:
+      - name: "THEopenHome outdoor raining"
+        unique_id: theopenhome_outdoor_raining
+        icon: mdi:weather-pouring
+        device_class: moisture
+        state: >
+          {%- set rate = integration_entities('ecowitt') | select('match', 'sensor\\..*rain_rate') | select('has_value') | list -%}
+          {%- if rate | count > 0 -%}
+            {{ rate | map('states') | map('float', 0) | max > 0 }}
+          {%- else -%}
+            {{ states.weather | map(attribute='state') | select('in', ['rainy', 'pouring', 'lightning-rainy', 'snowy-rainy']) | list | count > 0 }}
+          {%- endif -%}
+        delay_off:
+          minutes: 30
+
+      - name: "THEopenHome outdoor windy"
+        unique_id: theopenhome_outdoor_windy
+        icon: mdi:weather-windy
+        state: >
+          {%- set gust = integration_entities('ecowitt') | select('match', 'sensor\\..*wind_gust') | select('has_value') | list -%}
+          {%- if gust | count > 0 -%}
+            {%- set s = states[gust[0]] -%}
+            {%- set ms = s.state | float(0) / (3.6 if s.attributes.unit_of_measurement == 'km/h' else (2.237 if s.attributes.unit_of_measurement == 'mph' else 1)) -%}
+            {{ ms > states('input_number.theopenhome_outdoor_wind_limit') | float(12) }}
+          {%- else -%}
+            false
+          {%- endif -%}
+        delay_off:
+          minutes: 15
+
+      # Mirror of the pool pump, so its running time can be counted.
+      - name: "THEopenHome pool pump running"
+        unique_id: theopenhome_pool_pump_running
+        icon: mdi:pump
+        device_class: running
+        state: "{{ label_entities('theopenhome_pool_pump') | select('is_state', 'on') | list | count > 0 }}"
+        availability: "{{ label_entities('theopenhome_pool_pump') | count > 0 }}"
+
+sensor:
+  - platform: history_stats
+    name: "THEopenHome pool pump today"
+    unique_id: theopenhome_pool_pump_today
+    entity_id: binary_sensor.theopenhome_pool_pump_running
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+automation:
+  - id: theopenhome_outdoor_defaults
+    alias: "THEopenHome – Utomhus: standardvärden"
+    description: Sets the outdoor helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'outdoor' not in (state_attr('sensor.theopenhome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 6
+      - repeat:
+          for_each:
+            - { entity: input_number.theopenhome_pool_target, value: 28 }
+            - { entity: input_number.theopenhome_pool_pump_hours, value: 8 }
+            - { entity: input_number.theopenhome_outdoor_wind_limit, value: 12 }
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                value: "{{ repeat.item.value }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.theopenhome_garden_lighting_off
+        data:
+          time: "23:30:00"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.theopenhome_garden_lighting
+      - event: theopenhome_defaults_applied
+        event_data:
+          package: outdoor
+
+  - id: theopenhome_pool_pump
+    alias: "THEopenHome – Poolpump"
+    description: >
+      Runs the pump the set hours a day, in the cheapest hours. If the hours left in
+      the day are not enough, it runs anyway. Runs the heater with the pump when the
+      water is below the target.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+      - trigger: state
+        entity_id:
+          - binary_sensor.theopenhome_electricity_cheap
+          - input_boolean.theopenhome_pool_season
+    conditions:
+      - "{{ label_entities('theopenhome_pool_pump') | count > 0 }}"
+    actions:
+      - variables:
+          pumps: "{{ label_entities('theopenhome_pool_pump') | select('match', '(switch|input_boolean)\\.') | list }}"
+          heaters: "{{ label_entities('theopenhome_pool_heater') | select('match', '(switch|climate|water_heater)\\.') | list }}"
+          season: "{{ is_state('input_boolean.theopenhome_pool_season', 'on') }}"
+          need_h: "{{ states('input_number.theopenhome_pool_pump_hours') | float(8) }}"
+          done_h: "{{ states('sensor.theopenhome_pool_pump_today') | float(0) }}"
+          left_h: "{{ (today_at('23:59') - now()).total_seconds() / 3600 }}"
+          cheap: >
+            {{ is_state('binary_sensor.theopenhome_electricity_cheap', 'on')
+               or not has_value('binary_sensor.theopenhome_electricity_cheap') }}
+          pump_on: "{{ season and done_h < need_h and (cheap or (need_h - done_h) >= left_h - 0.1) }}"
+          water: "{{ states('sensor.theopenhome_pool_water_temperature') | float(99) }}"
+          target: "{{ states('input_number.theopenhome_pool_target') | float(28) }}"
+          heat_on: >
+            {{ pump_on and (water < target - 0.5
+               or (water < target and heaters | select('is_state', ['on', 'heat']) | list | count > 0)) }}
+      - if: "{{ pump_on and pumps | reject('is_state', 'on') | list | count > 0 }}"
+        then:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: "{{ pumps }}"
+      # Heater off before the pump stops.
+      - if: "{{ not heat_on and heaters | select('is_state', ['on', 'heat']) | list | count > 0 }}"
+        then:
+          - action: homeassistant.turn_off
+            continue_on_error: true
+            target:
+              entity_id: "{{ heaters }}"
+      - if: "{{ heat_on and heaters | reject('is_state', ['on', 'heat']) | list | count > 0 }}"
+        then:
+          - action: homeassistant.turn_on
+            continue_on_error: true
+            target:
+              entity_id: "{{ heaters }}"
+      - if: "{{ not pump_on and pumps | select('is_state', 'on') | list | count > 0 }}"
+        then:
+          - delay:
+              seconds: 30
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ pumps }}"
+
+  - id: theopenhome_pool_quality_alert
+    alias: "THEopenHome – Poolvatten behöver ses över"
+    description: Notifies when the pool water has been outside the normal range for an hour.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.theopenhome_pool_quality
+        to: check
+        for:
+          hours: 1
+    conditions:
+      - condition: state
+        entity_id: input_boolean.theopenhome_pool_season
+        state: "on"
+    actions:
+      - action: script.theopenhome_notify
+        data:
+          title: "Poolvattnet"
+          message: >
+            Poolvattnet behöver ses över: pH {{ state_attr('sensor.theopenhome_pool_quality', 'ph') }},
+            klor {{ state_attr('sensor.theopenhome_pool_quality', 'chlorine') }} mg/l,
+            ORP {{ state_attr('sensor.theopenhome_pool_quality', 'orp') }} mV.
+          tag: theopenhome_pool_quality
+
+  - id: theopenhome_garden_lighting
+    alias: "THEopenHome – Trädgårdsbelysning"
+    description: Garden lights on at sunset, off at the set time or when the house goes to night or away.
+    mode: restart
+    triggers:
+      - trigger: sun
+        id: "on"
+        event: sunset
+      - trigger: time
+        id: "off"
+        at: input_datetime.theopenhome_garden_lighting_off
+      - trigger: state
+        id: "off"
+        entity_id: input_select.theopenhome_house_mode
+        to: night
+      - trigger: sun
+        id: "off"
+        event: sunrise
+    conditions:
+      - condition: state
+        entity_id: input_boolean.theopenhome_garden_lighting
+        state: "on"
+    actions:
+      - variables:
+          lights: "{{ label_entities('theopenhome_garden') | select('match', 'light\\.') | list }}"
+      - condition: template
+        value_template: "{{ lights | count > 0 }}"
+      - if:
+          - condition: trigger
+            id: "on"
+        then:
+          # Not if the off time has already passed (late sunset in summer).
+          - condition: template
+            value_template: >
+              {{ now() < today_at(states('input_datetime.theopenhome_garden_lighting_off')[:5])
+                 and not is_state('input_select.theopenhome_house_mode', 'night') }}
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              transition: 30
+        else:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              transition: 30

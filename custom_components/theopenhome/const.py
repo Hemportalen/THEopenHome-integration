@@ -1,0 +1,130 @@
+"""Constants for the THEopenHome integration."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+DOMAIN = "theopenhome"
+TITLE = "THEopenHome"
+
+CONF_MODULES = "modules"
+
+PAYLOAD_DIR = Path(__file__).parent / "payload"
+
+# core is always installed: every other package builds on it.
+REQUIRED_MODULES: tuple[str, ...] = ("core",)
+OPTIONAL_MODULES: tuple[str, ...] = (
+    "presence",
+    "lighting",
+    "climate",
+    "energy",
+    "security",
+    "outdoor",
+    "household",
+    "media",
+    "panels",
+    "assistant",
+)
+ALL_MODULES: tuple[str, ...] = REQUIRED_MODULES + OPTIONAL_MODULES
+DEFAULT_MODULES: list[str] = list(OPTIONAL_MODULES)
+
+# Labels the packages look for, and the modules that use them.
+# The label ID Home Assistant gives each label is the slug of its name,
+# so the name must slug to the ID the packages use.
+LABELS: dict[str, dict[str, object]] = {
+    "theopenhome_manual": {
+        "name": "THEopenHome manual",
+        "icon": "mdi:hand-back-right",
+        "description": "Lights and thermostats that THEopenHome automations leave alone",
+        "modules": ("lighting", "climate"),
+    },
+    "theopenhome_evening": {
+        "name": "THEopenHome evening",
+        "icon": "mdi:weather-sunset",
+        "description": "Lights that are on in the evening",
+        "modules": ("lighting",),
+    },
+    "theopenhome_garden": {
+        "name": "THEopenHome garden",
+        "icon": "mdi:flower",
+        "description": "Garden and terrace lights",
+        "modules": ("outdoor", "lighting"),
+    },
+    "theopenhome_security": {
+        "name": "THEopenHome security",
+        "icon": "mdi:shield-home",
+        "description": "Lights that stay on when the house is armed",
+        "modules": ("security", "lighting"),
+    },
+    "theopenhome_wet_room": {
+        "name": "THEopenHome wet room",
+        "icon": "mdi:shower",
+        "description": "Areas: bathrooms and laundry (humidity boosts ventilation)",
+        "modules": ("climate",),
+    },
+    "theopenhome_ventilation": {
+        "name": "THEopenHome ventilation",
+        "icon": "mdi:fan",
+        "description": "The ventilation fan (FTX)",
+        "modules": ("climate",),
+    },
+    "theopenhome_floor_heating_pump": {
+        "name": "THEopenHome floor heating pump",
+        "icon": "mdi:pump",
+        "description": "Floor heating circulation pump, on while a room calls for heat",
+        "modules": ("climate",),
+    },
+    "theopenhome_grid_import": {
+        "name": "THEopenHome grid import",
+        "icon": "mdi:transmission-tower-import",
+        "description": "The meter's import sensors (power and energy)",
+        "modules": ("energy",),
+    },
+    "theopenhome_grid_export": {
+        "name": "THEopenHome grid export",
+        "icon": "mdi:transmission-tower-export",
+        "description": "The meter's export sensors (power and energy)",
+        "modules": ("energy",),
+    },
+    "theopenhome_solar": {
+        "name": "THEopenHome solar",
+        "icon": "mdi:solar-power",
+        "description": "Solar sensors",
+        "modules": ("energy",),
+    },
+    "theopenhome_battery": {
+        "name": "THEopenHome battery",
+        "icon": "mdi:home-battery",
+        "description": "Home battery sensors",
+        "modules": ("energy",),
+    },
+    "theopenhome_pool": {
+        "name": "THEopenHome pool",
+        "icon": "mdi:pool",
+        "description": "Pool sensors (pH, chlorine, ORP, temperature)",
+        "modules": ("outdoor",),
+    },
+    "theopenhome_pool_pump": {
+        "name": "THEopenHome pool pump",
+        "icon": "mdi:pump",
+        "description": "The pool pump",
+        "modules": ("outdoor",),
+    },
+    "theopenhome_pool_heater": {
+        "name": "THEopenHome pool heater",
+        "icon": "mdi:heat-wave",
+        "description": "The pool heater",
+        "modules": ("outdoor",),
+    },
+    "theopenhome_notify": {
+        "name": "THEopenHome notify",
+        "icon": "mdi:bell-ring",
+        "description": "Notify entities that get THEopenHome notifications",
+        "modules": ("core",),
+    },
+}
+
+ISSUE_RESTART = "restart_required"
+ISSUE_SECRETS = "missing_secrets"
+ISSUE_CONFIG = "configuration_not_updated"
+ISSUE_INVALID = "config_check_failed"

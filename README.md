@@ -1,0 +1,68 @@
+# THEopenHome for Home Assistant
+
+A Home Assistant integration that installs and updates the [THEopenHome](https://github.com/Hemportalen) smart home configuration: YAML packages for presence, lighting, climate, energy, security, outdoor, household, media, wall panels and a local AI assistant.
+
+> THEopenHome is under active development. Try it on a test installation first.
+
+## What it does
+
+- Lets you choose which modules to install, and change the choice later (**Configure**).
+- Copies the chosen packages to `/config/packages/theopenhome/`, plus THEopenHome's blueprints, themes and Swedish voice commands. Your own files are never overwritten.
+- Adds `packages: !include_dir_named packages` and `themes: !include_dir_merge_named themes` to `configuration.yaml` if they are missing, after making a backup. If the configuration check fails afterwards, the backup is restored.
+- Adds placeholders to `secrets.yaml` for any secret the packages use that you do not have yet.
+- Creates the labels the packages look for (for example `theopenhome_evening`).
+- Tells you in **Settings → Repairs** when you need to restart Home Assistant or fill in `secrets.yaml`. The restart repair can restart for you.
+
+Works on every installation type (OS, Container, Core, Supervised).
+
+## Install with HACS
+
+1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/Hemportalen/THEopenHome-integration` with type **Integration**.
+   Or use the button: [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Hemportalen&repository=THEopenHome-integration&category=integration)
+2. Download **THEopenHome** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules.
+4. Follow the repairs: fill in `secrets.yaml` if asked, and restart.
+
+Updates show up in HACS. After an update, restart once to get the new integration, and once more when the repair asks you to, to load the updated packages.
+
+## Modules
+
+| Module | Contents |
+|---|---|
+| core (always) | House mode, notifications, recorder and logger settings, defaults |
+| presence | Everything Presence One per room |
+| lighting | Scenes and evening mode per room (uses presence) |
+| climate | Floor heating, ventilation |
+| energy | Electricity price (Nord Pool), solar, battery, grid |
+| security | Alarm (Alarmo), locks, gate, cameras |
+| outdoor | Weather station, pool, garden lights |
+| household | Robot vacuum, lawn mower (uses outdoor and presence) |
+| media | Room speakers, Music Assistant, "Follow me" |
+| panels | Helpers and settings for the wall panels |
+| assistant | Local AI, Assist pipeline, voice |
+
+Devices are found through areas, device classes and labels, so no package names a real device. Each module's README in `/config/packages/theopenhome/<module>/` explains what it needs.
+
+## Things to know
+
+- The core package sets `http`, `recorder` and `logger`. If your `configuration.yaml` already sets the same options, Home Assistant reports a conflict; the repair shows the error.
+- The wall panels log in from their own network with trusted networks. Home Assistant only reads that from `configuration.yaml`, so the integration does not change it. See the comments at the top of the core package.
+- Removing the integration leaves the installed files in place so the house keeps working. Delete `/config/packages/theopenhome/` to remove them.
+- Do not edit files under `packages/theopenhome/`; they are replaced on update. Put your own changes in a package next to it.
+
+## Without HACS
+
+Copy `custom_components/theopenhome` into `/config/custom_components/` and restart. On Home Assistant OS you can also use the THEopenHome Setup app from [THEopenHome-apps](https://github.com/Hemportalen/THEopenHome-apps).
+
+## Development
+
+The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome`, then run the tests:
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
+
+## License
+
+MIT
