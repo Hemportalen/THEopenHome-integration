@@ -281,9 +281,9 @@
       },
       "new_owner": {
         "title": "Ny ägare",
-        "description": "Glömmer alla röstprofiler på Mac Studio och alla personers roller. Gör detta när huset får nya ägare. Det går inte att ångra.",
+        "description": "Glömmer alla röstprofiler och personers roller, och det huset har lärt sig (historik, vanor, förslag) på Mac Studio. Huset lär sig sedan av de nya ägarna, från och med nu. För hela ägarbytet (personer, telefoner, bilar, huskod, konton) använder du Admin › Ny ägare på en väggskärm. Det går inte att ångra.",
         "data": {
-          "confirm": "Ja, glöm alla röster"
+          "confirm": "Ja, glöm de tidigare ägarna"
         }
       },
       "wake_word": {
@@ -561,6 +561,10 @@
           "description": "night installerar kl. 03.00, now installerar så fort den är klar."
         }
       }
+    },
+    "new_owner": {
+      "name": "Ny ägare",
+      "description": "Glöm alla röster, allas roller och det huset har lärt sig, och börja lära om från och med nu. Används av väggskärmarnas ägarbyte."
     }
   }
 }

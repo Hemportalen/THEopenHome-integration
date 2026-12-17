@@ -281,9 +281,9 @@
       },
       "new_owner": {
         "title": "New owner",
-        "description": "Forgets every voice profile on the Mac Studio and every person's role. Do this when the house gets new owners. It cannot be undone.",
+        "description": "Forgets every voice profile and every person's role, and what the house has learned (history, habits, suggestions) on the Mac Studio. The house then learns from the new owners, from now on. For the whole handover (people, phones, cars, house code, accounts), use Admin › New owner on a wall panel. It cannot be undone.",
         "data": {
-          "confirm": "Yes, forget every voice"
+          "confirm": "Yes, forget the previous owners"
         }
       },
       "wake_word": {
@@ -561,6 +561,10 @@
           "description": "night installs it at 03:00; now installs it as soon as it is ready."
         }
       }
+    },
+    "new_owner": {
+      "name": "New owner",
+      "description": "Forget every voice, every person's role and what the house has learned, and start learning again from now on. Used by the wall panels' handover."
     }
   }
 }

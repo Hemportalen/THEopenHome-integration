@@ -36,6 +36,7 @@ def brain(aioclient_mock: AiohttpClientMocker, suggestion: dict | None = SUGGEST
     aioclient_mock.post(f"{URL}/feedback", json={"ok": True})
     aioclient_mock.get(f"{URL}/voice/profiles", json={"profiles": [{"person": "person.lisa", "samples": 15, "updated": 0}]})
     aioclient_mock.delete(f"{URL}/voice/profiles", json={"ok": True})
+    aioclient_mock.delete(f"{URL}/memory", json={"ok": True})
     aioclient_mock.post(f"{URL}/voice/correct", json={"ok": True})
     aioclient_mock.get(f"{URL}/wakeword/optimize?word=hej_huset", json={"state": "idle", "version": None})
 
@@ -297,7 +298,19 @@ async def test_people_and_new_owner(hass: HomeAssistant, aioclient_mock: Aiohttp
     result = await flow.async_configure(result["flow_id"], {"confirm": True})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["people"] == {}
+    assert entry.options["new_owner_since"] > 0
     assert any(c[0] == "DELETE" and str(c[1]).endswith("/voice/profiles") for c in aioclient_mock.mock_calls)
+    assert any(c[0] == "DELETE" and str(c[1]).endswith("/memory") for c in aioclient_mock.mock_calls)
+
+
+async def test_new_owner_service(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """The wall panels' handover calls theopenhome.new_owner."""
+    brain(aioclient_mock, None)
+    entry = await _setup(hass, {**OPTIONS, "people": {"person.lisa": {"child": True}}})
+    await hass.services.async_call("theopenhome", "new_owner", {}, blocking=True)
+    assert entry.options["people"] == {}
+    assert "new_owner_since" in entry.options
+    assert any(c[0] == "DELETE" and str(c[1]).endswith("/memory") for c in aioclient_mock.mock_calls)
 
 
 async def test_learning_a_voice(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

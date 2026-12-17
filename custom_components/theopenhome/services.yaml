@@ -50,3 +50,5 @@ optimize_wake_word:
           options:
             - night
             - now
+
+new_owner:

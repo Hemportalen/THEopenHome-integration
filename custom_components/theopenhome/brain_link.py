@@ -36,6 +36,7 @@ from . import speakers
 from .const import (
     CONF_BRAIN_TOKEN,
     CONF_BRAIN_URL,
+    CONF_NEW_OWNER_SINCE,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_SPEAK_SUGGESTIONS,
@@ -288,6 +289,10 @@ class BrainLink:
         await self.request("DELETE", "/voice/profiles")
         await self.update_voice_issues()
 
+    async def async_forget_memory(self) -> None:
+        """A new owner: forget the history, habits and suggestions."""
+        await self.request("DELETE", "/memory")
+
     # -------------------------------------------------------------- the house
 
     def catalog(self) -> list[dict[str, Any]]:
@@ -407,9 +412,16 @@ class BrainLink:
         if not entity_ids:
             return
         end = dt_util.utcnow()
+        # After a new owner, only what happened since: the old owner's habits are not learned again.
+        since = self.entry.options.get(CONF_NEW_OWNER_SINCE)
+        first = dt_util.utc_from_timestamp(since) if since else None
         for day in range(HISTORY_DAYS, 0, -1):
             start = end - timedelta(days=day)
             stop = start + timedelta(days=1)
+            if first is not None:
+                if stop <= first:
+                    continue
+                start = max(start, first)
             states = await get_instance(self.hass).async_add_executor_job(
                 history.get_significant_states, self.hass, start, stop, entity_ids, None, day == HISTORY_DAYS, False, False, True
             )

@@ -75,7 +75,7 @@ from .const import (
     WEATHER_UNIQUE_ID,
 )
 from .const import CONF_VOICE_ID
-from . import brain_link, roles, satellite1, speakers, voice_id, wakeword, weather_station
+from . import brain_link, new_owner, roles, satellite1, speakers, voice_id, wakeword, weather_station
 
 CONF_PERSON_ENTITY = "person"
 from .devices import (
@@ -770,13 +770,11 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if user_input is not None:
             if not user_input.get("confirm"):
                 return self.async_abort(reason="nothing_changed")
-            brain = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {}).get("brain")
-            if brain is not None:
-                try:
-                    await brain.async_forget_voices()
-                except brain_link.BrainError:
-                    return self.async_abort(reason="brain_offline")
-            return self.async_create_entry(data={**self.config_entry.options, CONF_PEOPLE: {}})
+            try:
+                await new_owner.async_new_owner(self.hass, self.config_entry)
+            except brain_link.BrainError:
+                return self.async_abort(reason="brain_offline")
+            return self.async_create_entry(data=dict(self.config_entry.options))
         return self.async_show_form(
             step_id="new_owner", data_schema=vol.Schema({vol.Required("confirm", default=False): BooleanSelector()})
         )

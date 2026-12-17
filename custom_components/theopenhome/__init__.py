@@ -28,7 +28,7 @@ from homeassistant.helpers.check_config import async_check_ha_config_file
 from homeassistant.helpers.start import async_at_started
 import voluptuous as vol
 
-from . import companions, get_to_know, voice_id, weather_station
+from . import companions, get_to_know, new_owner, voice_id, weather_station
 from .brain_link import BrainError, BrainLink
 from .const import (
     ALL_MODULES,
@@ -115,6 +115,7 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await brain.async_start()
         entry.async_on_unload(brain.async_stop)
     _register_services(hass)
+    new_owner.register(hass)
     get_to_know.register(hass)
     wake_word = get_to_know.optimizer(hass)
     entry.async_on_unload(wake_word.stop)

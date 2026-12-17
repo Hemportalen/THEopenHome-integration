@@ -146,6 +146,12 @@ async def _profiles(request: web.Request) -> web.Response:
     return web.json_response({"profiles": request.app[VOICES].summary()})
 
 
+async def _forget_memory(request: web.Request) -> web.Response:
+    """A new owner: forget the history, habits and suggestions (voices: DELETE /voice/profiles)."""
+    request.app[BRAIN].forget_all()
+    return web.json_response({"ok": True})
+
+
 async def _forget(request: web.Request) -> web.Response:
     request.app[VOICES].forget(request.match_info.get("person"))
     return web.json_response({"ok": True})
@@ -252,6 +258,7 @@ def make_app(
             web.get("/suggestion", _suggestion),
             web.post("/feedback", _feedback),
             web.get("/habits", _habits),
+            web.delete("/memory", _forget_memory),
             web.post("/voice/enroll", _enroll),
             web.post("/voice/identify", _identify),
             web.post("/voice/correct", _correct),
