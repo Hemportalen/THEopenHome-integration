@@ -5,10 +5,12 @@
         "title": "THEopenHome",
         "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
         "data": {
-          "modules": "Moduler"
+          "modules": "Moduler",
+          "companions": "Installera kompletterande integrationer"
         },
         "data_description": {
-          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
+          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
+          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "add": {
@@ -42,10 +44,12 @@
         "title": "THEopenHome",
         "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
         "data": {
-          "modules": "Moduler"
+          "modules": "Moduler",
+          "companions": "Installera kompletterande integrationer"
         },
         "data_description": {
-          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
+          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
+          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "pick": {
@@ -110,10 +114,12 @@
         "title": "THEopenHome",
         "description": "Välj vilka THEopenHome-moduler som ska installeras. Core installeras alltid. Filerna kopieras till /config/packages/theopenhome, dina egna filer ändras aldrig.",
         "data": {
-          "modules": "Moduler"
+          "modules": "Moduler",
+          "companions": "Installera kompletterande integrationer"
         },
         "data_description": {
-          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro."
+          "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
+          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "ws_slots": {
@@ -472,6 +478,10 @@
           "too_few": "Bara {count} fraser hördes. Kontrollera att Satellite1-assistenten använder THEopenHome som tal till text, och försök igen."
         }
       }
+    },
+    "companions_manual": {
+      "title": "Lägg till ESPHome- och Music Assistant-apparna själv",
+      "description": "THEopenHome kan bara installera appar på Home Assistant OS. Installera {apps} själv (till exempel i Docker, se respektive projekts dokumentation) och lägg sedan till Music Assistant-integrationen under Inställningar > Enheter och tjänster."
     }
   },
   "entity": {

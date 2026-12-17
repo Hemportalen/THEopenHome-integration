@@ -5,10 +5,12 @@
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
-          "modules": "Modules"
+          "modules": "Modules",
+          "companions": "Install companion integrations"
         },
         "data_description": {
-          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "add": {
@@ -42,10 +44,12 @@
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
-          "modules": "Modules"
+          "modules": "Modules",
+          "companions": "Install companion integrations"
         },
         "data_description": {
-          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "pick": {
@@ -110,10 +114,12 @@
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
-          "modules": "Modules"
+          "modules": "Modules",
+          "companions": "Install companion integrations"
         },
         "data_description": {
-          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "ws_slots": {
@@ -472,6 +478,10 @@
           "too_few": "Only {count} phrases were heard. Check that the Satellite1's assistant uses THEopenHome as its speech-to-text, and try again."
         }
       }
+    },
+    "companions_manual": {
+      "title": "Add the ESPHome and Music Assistant apps yourself",
+      "description": "Apps can only be installed by THEopenHome on Home Assistant OS. Install {apps} yourself (for example in Docker, see each project's documentation) and then add the Music Assistant integration under Settings > Devices & services."
     }
   },
   "entity": {

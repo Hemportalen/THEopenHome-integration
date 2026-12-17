@@ -48,6 +48,7 @@ from .const import (
     CONF_HOST,
     CONF_KIND,
     CONF_MAC,
+    CONF_COMPANIONS,
     CONF_MODULES,
     CONF_NAME,
     CONF_PEOPLE,
@@ -116,7 +117,7 @@ MENU_TEXT = {
 }
 
 
-def _schema(default: list[str]) -> vol.Schema:
+def _schema(default: list[str], companions: bool = True) -> vol.Schema:
     return vol.Schema(
         {
             vol.Optional(CONF_MODULES, default=default): SelectSelector(
@@ -126,14 +127,18 @@ def _schema(default: list[str]) -> vol.Schema:
                     mode=SelectSelectorMode.LIST,
                     translation_key=CONF_MODULES,
                 )
-            )
+            ),
+            vol.Optional(CONF_COMPANIONS, default=companions): BooleanSelector(),
         }
     )
 
 
 def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
     chosen = user_input.get(CONF_MODULES, [])
-    return {CONF_MODULES: [m for m in OPTIONAL_MODULES if m in chosen]}
+    return {
+        CONF_MODULES: [m for m in OPTIONAL_MODULES if m in chosen],
+        CONF_COMPANIONS: bool(user_input.get(CONF_COMPANIONS, True)),
+    }
 
 
 class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -440,7 +445,9 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
             if user_input is not None:
                 return self.async_update_reload_and_abort(entry, options={**entry.options, **_clean(user_input)})
             current = entry.options.get(CONF_MODULES, DEFAULT_MODULES)
-            return self.async_show_form(step_id="reconfigure", data_schema=_schema(current))
+            return self.async_show_form(
+                step_id="reconfigure", data_schema=_schema(current, entry.options.get(CONF_COMPANIONS, True))
+            )
         if entry_kind(entry) == KIND_WEATHER:
             return await self.async_step_reconfigure_weather()
 
@@ -952,7 +959,8 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data={**self.config_entry.options, **_clean(user_input)})
         current = self.config_entry.options.get(CONF_MODULES, DEFAULT_MODULES)
-        return self.async_show_form(step_id="modules", data_schema=_schema(current))
+        companions = self.config_entry.options.get(CONF_COMPANIONS, True)
+        return self.async_show_form(step_id="modules", data_schema=_schema(current, companions))
 
     # ------------------------------------------------------------ THEwallSwitch
 

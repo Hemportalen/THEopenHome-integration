@@ -13,6 +13,7 @@ Reconfigure under Settings > Devices & services > THEopenHome.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 import logging
 from pathlib import Path
 
@@ -24,13 +25,16 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.check_config import async_check_ha_config_file
+from homeassistant.helpers.start import async_at_started
 import voluptuous as vol
 
-from . import get_to_know, voice_id, weather_station
+from . import companions, get_to_know, voice_id, weather_station
 from .brain_link import BrainError, BrainLink
 from .const import (
     ALL_MODULES,
     BRAIN_OPTIONS,
+    BUNDLED_INTEGRATIONS,
+    CONF_COMPANIONS,
     CONF_BRAIN_URL,
     CONF_APPLY,
     CONF_AREA,
@@ -85,8 +89,10 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, unique_id=HOUSE_UNIQUE_ID)
     modules = selected_modules(entry)
     config_dir = Path(hass.config.config_dir)
+    with_companions = entry.options.get(CONF_COMPANIONS, True)
+    integrations = [d for d, module in BUNDLED_INTEGRATIONS.items() if with_companions and module in modules]
     result: SyncResult = await hass.async_add_executor_job(
-        sync, config_dir, PAYLOAD_DIR, modules, ALL_MODULES
+        partial(sync, config_dir, PAYLOAD_DIR, modules, ALL_MODULES, integrations=integrations)
     )
     _LOGGER.info(
         "THEopenHome: %d added, %d updated, %d removed",
@@ -117,11 +123,18 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, HOUSE_PLATFORMS)
     await voice_id.async_sync_pipelines(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    if with_companions:
+        entry.async_on_unload(async_at_started(hass, lambda _hass: _start_companions(hass, entry)))
     return True
 
 
+def _start_companions(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Met.no, ESPHome Device Builder and Music Assistant, in the background once Home Assistant runs."""
+    entry.async_create_background_task(hass, companions.async_run(hass, entry), "theopenhome_companions")
+
+
 def _brain_options(entry: ConfigEntry) -> dict:
-    return {k: entry.options.get(k) for k in BRAIN_OPTIONS}
+    return {k: entry.options.get(k) for k in (*BRAIN_OPTIONS, CONF_COMPANIONS)}
 
 
 def _register_services(hass: HomeAssistant) -> None:

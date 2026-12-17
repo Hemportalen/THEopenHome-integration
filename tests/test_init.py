@@ -10,7 +10,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import label_registry as lr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN, LABELS
+from custom_components.theopenhome.const import CONF_COMPANIONS, CONF_MODULES, DOMAIN, LABELS
 
 
 async def test_flow_creates_entry(hass: HomeAssistant) -> None:
@@ -23,7 +23,7 @@ async def test_flow_creates_entry(hass: HomeAssistant) -> None:
             result["flow_id"], {CONF_MODULES: ["lighting", "presence"]}
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["options"] == {CONF_MODULES: ["presence", "lighting"]}
+    assert result["options"] == {CONF_MODULES: ["presence", "lighting"], CONF_COMPANIONS: True}
 
     # The house is there: adding again adds a device (here only a weather station).
     again = await hass.config_entries.flow.async_init(
