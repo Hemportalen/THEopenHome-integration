@@ -160,6 +160,9 @@ async def test_add_by_hand_lists_esphome_devices(hass: HomeAssistant) -> None:
         name="wallswitch-07",
     )
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    # THEwallSwitch, or a weather station.
+    assert result["step_id"] == "add"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"kind": "wallswitch"})
     assert result["step_id"] == "pick"
     with patch(ESPHOME_ADD, return_value=True):
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"devices": ["aa:bb:cc:dd:ee:07"]})
@@ -169,9 +172,10 @@ async def test_add_by_hand_lists_esphome_devices(hass: HomeAssistant) -> None:
 
 
 async def test_add_by_hand_with_nothing_found(hass: HomeAssistant) -> None:
+    """Nothing found on the network: a weather station can still be added."""
     await _house(hass)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["reason"] == "no_devices_found"
+    assert result["step_id"] == "weather"
 
 
 async def test_settings_move_from_the_house_entry(hass: HomeAssistant) -> None:

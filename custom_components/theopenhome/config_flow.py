@@ -17,6 +17,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.helpers.selector import (
@@ -47,6 +48,7 @@ from .const import (
     CONF_HOST,
     CONF_KIND,
     CONF_MAC,
+    CONF_COMPANIONS,
     CONF_MODULES,
     CONF_NAME,
     CONF_PEOPLE,
@@ -64,14 +66,16 @@ from .const import (
     KIND_HOUSE,
     KIND_SATELLITE1,
     KIND_WALLSWITCH,
+    KIND_WEATHER,
     OPTIONAL_MODULES,
     REPLIES,
     REPLY_SATELLITE,
     REPLY_SPEAKER,
     TITLE,
+    WEATHER_UNIQUE_ID,
 )
 from .const import CONF_VOICE_ID
-from . import brain_link, roles, satellite1, speakers, voice_id, wakeword
+from . import brain_link, roles, satellite1, speakers, voice_id, wakeword, weather_station
 
 CONF_PERSON_ENTITY = "person"
 from .devices import (
@@ -108,12 +112,12 @@ from .wallswitch import (
 # Labels built at run time (menu entries name real modules, so they cannot
 # come from strings.json).
 MENU_TEXT = {
-    "en": {"save": "Save and close", "not_set": "not set up", "gone": "not found"},
-    "sv": {"save": "Spara och stäng", "not_set": "inte inställd", "gone": "hittas inte"},
+    "en": {"save": "Save and close", "not_set": "not set up", "gone": "not found", "weather": "Weather station", "other": "Other brand"},
+    "sv": {"save": "Spara och stäng", "not_set": "inte inställd", "gone": "hittas inte", "weather": "Väderstation", "other": "Annat märke"},
 }
 
 
-def _schema(default: list[str]) -> vol.Schema:
+def _schema(default: list[str], companions: bool = True) -> vol.Schema:
     return vol.Schema(
         {
             vol.Optional(CONF_MODULES, default=default): SelectSelector(
@@ -123,14 +127,18 @@ def _schema(default: list[str]) -> vol.Schema:
                     mode=SelectSelectorMode.LIST,
                     translation_key=CONF_MODULES,
                 )
-            )
+            ),
+            vol.Optional(CONF_COMPANIONS, default=companions): BooleanSelector(),
         }
     )
 
 
 def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
     chosen = user_input.get(CONF_MODULES, [])
-    return {CONF_MODULES: [m for m in OPTIONAL_MODULES if m in chosen]}
+    return {
+        CONF_MODULES: [m for m in OPTIONAL_MODULES if m in chosen],
+        CONF_COMPANIONS: bool(user_input.get(CONF_COMPANIONS, True)),
+    }
 
 
 class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -148,6 +156,7 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
         self._index = 0
         self._found: dict[str, dict[str, Any]] = {}
         self._added: list[dict[str, Any]] = []
+        self._brand: weather_station.Brand | None = None
 
     # -- The house ----------------------------------------------------------
 
@@ -164,25 +173,115 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=_schema(DEFAULT_MODULES))
 
     async def async_step_add(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Add by hand: the devices Home Assistant knows about and that are not added yet."""
+        """Add by hand: the devices Home Assistant knows about and not added yet, or a weather station."""
         kinds = [k for k, dtype in DEVICE_TYPES.items() if self._candidates(dtype)]
+        if not any(e.unique_id == WEATHER_UNIQUE_ID for e in self._async_current_entries(include_ignore=False)):
+            kinds.append(KIND_WEATHER)
         if not kinds:
             return self.async_abort(reason="no_devices_found")
         if len(kinds) == 1 or user_input is not None:
-            self._dtype = DEVICE_TYPES[user_input["kind"] if user_input else kinds[0]]
+            kind = user_input["kind"] if user_input else kinds[0]
+            if kind == KIND_WEATHER:
+                return await self.async_step_weather()
+            self._dtype = DEVICE_TYPES[kind]
             return await self.async_step_found()
+        labels = {k: DEVICE_TYPES[k].label for k in kinds if k in DEVICE_TYPES}
+        labels[KIND_WEATHER] = _text(self.hass, "weather")
         return self.async_show_form(
             step_id="add",
             data_schema=vol.Schema(
                 {
                     vol.Required("kind"): SelectSelector(
                         SelectSelectorConfig(
-                            options=[{"value": k, "label": DEVICE_TYPES[k].label} for k in kinds],
+                            options=[{"value": k, "label": labels[k]} for k in kinds],
                             mode=SelectSelectorMode.LIST,
                         )
                     )
                 }
             ),
+        )
+
+    # -- A weather station ----------------------------------------------------
+
+    async def async_step_weather(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Which brand: it decides the instructions and where to look for the station."""
+        await self.async_set_unique_id(WEATHER_UNIQUE_ID)
+        self._abort_if_unique_id_configured()
+        if user_input is not None:
+            self._brand = weather_station.BRANDS[user_input[weather_station.CONF_BRAND]]
+            if not weather_station.brand_installed(self.hass, self._brand):
+                return await self.async_step_weather_integration()
+            return await self.async_step_weather_station()
+        options = [
+            {"value": b.key, "label": b.label or _text(self.hass, "other")} for b in weather_station.BRANDS.values()
+        ]
+        return self.async_show_form(
+            step_id="weather",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(weather_station.CONF_BRAND, default="ecowitt"): SelectSelector(
+                        SelectSelectorConfig(options=options, mode=SelectSelectorMode.LIST)
+                    )
+                }
+            ),
+        )
+
+    async def async_step_weather_integration(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The brand's own integration is missing: how to add it, then check again."""
+        assert self._brand is not None
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if weather_station.brand_installed(self.hass, self._brand):
+                return await self.async_step_weather_station()
+            errors["base"] = "integration_missing"
+        return self.async_show_form(
+            step_id="weather_integration",
+            data_schema=vol.Schema({}),
+            errors=errors,
+            description_placeholders={
+                "brand": self._brand.label,
+                "link": f"https://my.home-assistant.io/redirect/config_flow_start/?domain={self._brand.integration}",
+                "help": _weather_help(self.hass, self._brand.key),
+            },
+        )
+
+    async def async_step_weather_station(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Which device is the station (several for Netatmo's modules), its name and room."""
+        assert self._brand is not None
+        stations, default = weather_station.find_stations(self.hass, self._brand)
+        if not stations:
+            return self.async_abort(
+                reason="no_weather_station", description_placeholders={"brand": self._brand.label or _text(self.hass, "other")}
+            )
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            devices = [d for d in user_input.get(weather_station.CONF_DEVICES, []) if d in stations]
+            if not devices or not weather_station.find_sensors(self.hass, devices):
+                errors["base"] = "no_weather_values"
+            else:
+                area = user_input.get(CONF_AREA)
+                if area:
+                    registry = dr.async_get(self.hass)
+                    for device_id in devices:
+                        registry.async_update_device(device_id, area_id=area)
+                chosen = weather_station.find_sensors(self.hass, devices)
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME],
+                    data={
+                        CONF_KIND: KIND_WEATHER,
+                        weather_station.CONF_BRAND: self._brand.key,
+                        weather_station.CONF_DEVICES: devices,
+                        CONF_NAME: user_input[CONF_NAME],
+                        CONF_AREA: area,
+                    },
+                    description="weather_station",
+                    description_placeholders={"values": weather_station.summary(self.hass, chosen, self.hass.config.language)},
+                )
+        return self.async_show_form(
+            step_id="weather_station",
+            data_schema=_weather_schema(stations, default or list(stations)[:1], _text(self.hass, "weather")),
+            errors=errors,
+            description_placeholders={"brand": self._brand.label or _text(self.hass, "other")},
         )
 
     # -- Found on the network ------------------------------------------------
@@ -346,7 +445,11 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
             if user_input is not None:
                 return self.async_update_reload_and_abort(entry, options={**entry.options, **_clean(user_input)})
             current = entry.options.get(CONF_MODULES, DEFAULT_MODULES)
-            return self.async_show_form(step_id="reconfigure", data_schema=_schema(current))
+            return self.async_show_form(
+                step_id="reconfigure", data_schema=_schema(current, entry.options.get(CONF_COMPANIONS, True))
+            )
+        if entry_kind(entry) == KIND_WEATHER:
+            return await self.async_step_reconfigure_weather()
 
         mac = entry.data[CONF_MAC]
         device = device_for_mac(self.hass, mac)
@@ -374,6 +477,35 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self.async_step_reconfigure(user_input)
 
+    async def async_step_reconfigure_weather(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Another station, or another module of it."""
+        entry = self._get_reconfigure_entry()
+        brand = weather_station.BRANDS.get(entry.data.get(weather_station.CONF_BRAND, ""), weather_station.BRANDS["other"])
+        stations, _default = weather_station.find_stations(self.hass, brand)
+        current = [d for d in entry.data.get(weather_station.CONF_DEVICES, []) if d in stations]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            devices = [d for d in user_input.get(weather_station.CONF_DEVICES, []) if d in stations]
+            if not devices or not weather_station.find_sensors(self.hass, devices):
+                errors["base"] = "no_weather_values"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    title=user_input[CONF_NAME],
+                    data={
+                        **entry.data,
+                        weather_station.CONF_DEVICES: devices,
+                        CONF_NAME: user_input[CONF_NAME],
+                        CONF_AREA: user_input.get(CONF_AREA),
+                    },
+                )
+        return self.async_show_form(
+            step_id="reconfigure_weather",
+            data_schema=_weather_schema(stations, current, entry.title, entry.data.get(CONF_AREA)),
+            errors=errors,
+            description_placeholders={"name": entry.title},
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -382,6 +514,55 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 SOURCE_ADD_DEVICE = "add_device"
+
+
+def _text(hass: HomeAssistant, key: str) -> str:
+    lang = "sv" if (hass.config.language or "").startswith("sv") else "en"
+    return MENU_TEXT[lang][key]
+
+
+# How each brand's station gets into Home Assistant, before THEopenHome can use it.
+WEATHER_HELP = {
+    "sv": {
+        "ecowitt": "Lägg till integrationen Ecowitt i Home Assistant. Den visar en adress och en sökväg. Skriv in dem i appen WS View Plus (eller på gatewayens webbsida) under Weather Services › Customized, protokoll Ecowitt, intervall 16 sekunder.",
+        "fineoffset": "Fine Offset-stationer säljs under många namn (Froggit, Sainlogic, Bresser WiFi, Misol m.fl.) och talar samma språk som Ecowitt. Lägg till integrationen Ecowitt och ställ in stationen på samma sätt: Weather Services › Customized, protokoll Ecowitt.",
+        "netatmo": "Lägg till integrationen Netatmo och logga in med ditt Netatmo-konto. Utomhusmodulen, vindmätaren och regnmätaren blir egna enheter. Välj alla som hör till stationen i nästa steg.",
+        "tempest": "Lägg till integrationen WeatherFlow. Den hittar Tempest-hubben i nätverket av sig själv, utan konto. (WeatherFlow Cloud fungerar också.)",
+        "davis": "Davis WeatherLink Live läses av den fristående integrationen WeatherLink (HACS). Installera den, lägg till den och ange WeatherLink Live-enhetens adress.",
+        "ambient": "Lägg till integrationen Ambient Weather Station med API-nyckel och applikationsnyckel från ambientweather.net.",
+        "other": "Lägg till stationens egen integration i Home Assistant först. Stationer som skickar via 433 MHz (t.ex. Bresser, Oregon Scientific) fungerar med rtl_433 och MQTT.",
+    },
+    "en": {
+        "ecowitt": "Add the Ecowitt integration in Home Assistant. It shows an address and a path. Enter them in the WS View Plus app (or the gateway's web page) under Weather Services › Customized, protocol Ecowitt, interval 16 seconds.",
+        "fineoffset": "Fine Offset stations are sold under many names (Froggit, Sainlogic, Bresser WiFi, Misol and others) and speak the same protocol as Ecowitt. Add the Ecowitt integration and set up the station the same way: Weather Services › Customized, protocol Ecowitt.",
+        "netatmo": "Add the Netatmo integration and sign in with your Netatmo account. The outdoor module, wind gauge and rain gauge become devices of their own. Choose all that belong to the station in the next step.",
+        "tempest": "Add the WeatherFlow integration. It finds the Tempest hub on the network by itself, without an account. (WeatherFlow Cloud works too.)",
+        "davis": "Davis WeatherLink Live is read by the community integration WeatherLink (HACS). Install it, add it and enter the WeatherLink Live's address.",
+        "ambient": "Add the Ambient Weather Station integration with the API key and application key from ambientweather.net.",
+        "other": "Add the station's own integration in Home Assistant first. Stations that send on 433 MHz (Bresser, Oregon Scientific …) work with rtl_433 and MQTT.",
+    },
+}
+
+
+def _weather_help(hass: HomeAssistant, brand: str) -> str:
+    lang = "sv" if (hass.config.language or "").startswith("sv") else "en"
+    return WEATHER_HELP[lang].get(brand, WEATHER_HELP[lang]["other"])
+
+
+def _weather_schema(stations: dict[str, str], chosen: list[str], name: str, area: str | None = None) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(weather_station.CONF_DEVICES, default=chosen): SelectSelector(
+                SelectSelectorConfig(
+                    options=[{"value": d, "label": n} for d, n in sorted(stations.items(), key=lambda i: i[1])],
+                    multiple=True,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Required(CONF_NAME, default=name): TextSelector(),
+            vol.Optional(CONF_AREA, description=_suggest(area)): AreaSelector(),
+        }
+    )
 
 
 def _label(info: dict[str, Any]) -> str:
@@ -461,6 +642,8 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         kind = entry_kind(self.config_entry)
         if kind == KIND_WALLSWITCH:
             return await self.async_step_wallswitch()
+        if kind == KIND_WEATHER:
+            return await self.async_step_weather_values()
         if kind == KIND_SATELLITE1:
             options = ["role", "reply", "satellite1"]
         else:
@@ -470,6 +653,19 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         )
 
     # ------------------------------------------------------------ The house AI
+
+    async def async_step_weather_values(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """What the station gives the house. Saving labels the sensors again."""
+        devices = list(self.config_entry.data.get(weather_station.CONF_DEVICES, []))
+        if user_input is not None:
+            weather_station.async_apply(self.hass, devices)
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        chosen = weather_station.find_sensors(self.hass, devices)
+        return self.async_show_form(
+            step_id="weather_values",
+            data_schema=vol.Schema({}),
+            description_placeholders={"name": self.config_entry.title, "values": weather_station.summary(self.hass, chosen, self.hass.config.language)},
+        )
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The AI agents THEopenHome's assistant passes questions on to, and the brain on the Mac Studio."""
@@ -763,7 +959,8 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data={**self.config_entry.options, **_clean(user_input)})
         current = self.config_entry.options.get(CONF_MODULES, DEFAULT_MODULES)
-        return self.async_show_form(step_id="modules", data_schema=_schema(current))
+        companions = self.config_entry.options.get(CONF_COMPANIONS, True)
+        return self.async_show_form(step_id="modules", data_schema=_schema(current, companions))
 
     # ------------------------------------------------------------ THEwallSwitch
 

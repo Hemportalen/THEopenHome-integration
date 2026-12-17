@@ -20,7 +20,7 @@ Works on every installation type (OS, Container, Core, Supervised).
 1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/Hemportalen/THEopenHome-integration` with type **Integration**.
    Or use the button: [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Hemportalen&repository=THEopenHome-integration&category=integration)
 2. Download **THEopenHome** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, Satellite1) gets a row of its own below it.
+3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, Satellite1, weather station) gets a row of its own below it.
 4. Follow the repairs: fill in `secrets.yaml` if asked, and restart.
 
 Updates show up in HACS. After an update, restart once to get the new integration, and once more when the repair asks you to, to load the updated packages.
@@ -42,6 +42,23 @@ Updates show up in HACS. After an update, restart once to get the new integratio
 | assistant | Local AI, Assist pipeline, voice |
 
 Devices are found through areas, device classes and labels, so no package names a real device. Each module's README in `/config/packages/theopenhome/<module>/` explains what it needs.
+
+## Companion integrations
+
+With **Install companion integrations** on (the default, in the module list),
+THEopenHome adds what it builds on, once each, in the background:
+
+| What | How |
+|---|---|
+| THEhomeDisplay | Comes with THEopenHome and is copied into `custom_components` when the Panels module is chosen and it is missing or older. A restart repair follows. A newer copy (HACS, by hand) is left alone. |
+| Meteorologisk institutt (Met.no) | Added for the home's position, as Home Assistant's own onboarding does. |
+| ESPHome Device Builder | On Home Assistant OS: the app is installed and started. |
+| Music Assistant | On Home Assistant OS: the app is installed and started (its store repository is added if needed) and the integration it announces is added without asking. |
+
+A notification says what was added. Something you remove afterwards is not put
+back. Without the Supervisor (Home Assistant Container or Core) apps cannot be
+installed; a repair says which to install yourself. Weather station
+integrations (Ecowitt, Tempest and others) are still added by you, see below.
 
 ## THEwallSwitch
 
@@ -83,6 +100,15 @@ On/Off and Lighting can also switch on every flip, wherever the toggle points.
 - Each module becomes its own device in the room you choose. Entities that do not fit the module are hidden.
 - **Settings → Repairs** tells you about a module that is not set up yet, a module that has gone missing and a toggle with a wiring fault.
 - Locks and the alarm are deliberately not categories: a switch on the wall should not unlock the door.
+
+## Weather station
+
+The weather station gives the house its outdoor temperature, humidity, wind, gust, rain, solar radiation and UV, measured at home instead of the forecast. Any brand that Home Assistant supports works: Ecowitt and Fine Offset (Froggit, Sainlogic, Bresser WiFi …), Netatmo, WeatherFlow Tempest, Davis (WeatherLink), Ambient Weather, and others.
+
+1. Add the station's own integration first (for example Ecowitt).
+2. **Settings → Devices & services → THEopenHome → Add device → Weather station**, choose the brand and the station (for Netatmo: the outdoor, wind and rain modules), and give it a name. If the brand's integration is missing, the flow links to it with instructions. The same can be done on a wall panel under **Admin › Enheter › Väderstation**.
+
+THEopenHome finds the sensors by their device class and labels them (`theopenhome_station_temperature`, `…_wind`, `…_rain_today` …); the wall panels read those labels. A sensor can also be given a label by hand. Removing the station removes the labels.
 
 ## Satellite1
 
@@ -181,7 +207,7 @@ Copy `custom_components/theopenhome` into `/config/custom_components/` and resta
 
 ## Development
 
-The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome`, then run the tests:
+The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome` (it also builds the wall panels and packs them as `payload/integrations/theopenhome_panels.zip`; Node.js is needed), then run the tests:
 
 ```bash
 pip install -r requirements_test.txt

@@ -5,10 +5,12 @@
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
-          "modules": "Modules"
+          "modules": "Modules",
+          "companions": "Install companion integrations"
         },
         "data_description": {
-          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "add": {
@@ -42,10 +44,12 @@
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
-          "modules": "Modules"
+          "modules": "Modules",
+          "companions": "Install companion integrations"
         },
         "data_description": {
-          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "pick": {
@@ -53,6 +57,35 @@
         "description": "{count} {type} found on the network and not added yet. Choose the ones to add now. Next you choose the room and name for each, one at a time.",
         "data": {
           "devices": "Devices"
+        }
+      },
+      "weather": {
+        "title": "Weather station",
+        "description": "Which brand is the weather station? The panels and the house then use its outdoor temperature, wind, rain and sun instead of the forecast.",
+        "data": {
+          "brand": "Brand"
+        }
+      },
+      "weather_integration": {
+        "title": "Add {brand} to Home Assistant first",
+        "description": "{help}\n\n[Add the integration]({link})\n\nPress Submit when it is added, and THEopenHome finds the station."
+      },
+      "weather_station": {
+        "title": "Your {brand} station",
+        "description": "Choose the station. Netatmo has one device per module: choose the outdoor module, the wind gauge and the rain gauge. Give it a name and, if you like, the room it is in.",
+        "data": {
+          "devices": "Station",
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_weather": {
+        "title": "{name}",
+        "description": "Choose the station's devices, name and room.",
+        "data": {
+          "devices": "Station",
+          "name": "Name",
+          "area": "Room"
         }
       }
     },
@@ -63,9 +96,17 @@
       "no_devices_found": "No THEopenHome devices found that are not added yet. Connect the device to the network; Home Assistant finds it by itself.",
       "nothing_chosen": "No device was chosen.",
       "reconfigure_successful": "Saved.",
-      "single_instance_allowed": "THEopenHome is already set up."
+      "single_instance_allowed": "THEopenHome is already set up.",
+      "no_weather_station": "Home Assistant has no {brand} weather station yet. Add the station's integration and make sure it reports values, then try again."
     },
-    "flow_title": "{name}"
+    "flow_title": "{name}",
+    "error": {
+      "integration_missing": "The integration is not added yet.",
+      "no_weather_values": "No outdoor values (temperature, wind, rain, sun) were found on the chosen devices."
+    },
+    "create_entry": {
+      "weather_station": "The weather station is added. The wall panels now show these values:\n\n{values}"
+    }
   },
   "options": {
     "step": {
@@ -73,10 +114,12 @@
         "title": "THEopenHome",
         "description": "Choose the THEopenHome modules to install. Core is always installed. The files are copied into /config/packages/theopenhome; your own files are never changed.",
         "data": {
-          "modules": "Modules"
+          "modules": "Modules",
+          "companions": "Install companion integrations"
         },
         "data_description": {
-          "modules": "Lighting uses Presence; Household uses Outdoor and Presence."
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "ws_slots": {
@@ -251,6 +294,10 @@
           "satellite": "Satellite1",
           "delete": "Delete all recordings instead (when the training is done)"
         }
+      },
+      "weather_values": {
+        "title": "{name}",
+        "description": "The values the house uses from the station:\n\n{values}\n\nPress Submit to look again, for example after a new sensor was added. Choose another station under Reconfigure."
       }
     },
     "abort": {
@@ -431,6 +478,10 @@
           "too_few": "Only {count} phrases were heard. Check that the Satellite1's assistant uses THEopenHome as its speech-to-text, and try again."
         }
       }
+    },
+    "companions_manual": {
+      "title": "Add the ESPHome and Music Assistant apps yourself",
+      "description": "Apps can only be installed by THEopenHome on Home Assistant OS. Install {apps} yourself (for example in Docker, see each project's documentation) and then add the Music Assistant integration under Settings > Devices & services."
     }
   },
   "entity": {

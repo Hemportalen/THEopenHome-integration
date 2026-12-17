@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import os
 import re
+import json
 import shutil
+import tempfile
+import zipfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -36,6 +39,11 @@ SHARED_DIRS: tuple[Path, ...] = (Path("custom_sentences"),)
 
 # Folders the panels expect to exist (slideshow images stay local).
 PANEL_DIRS: tuple[Path, ...] = (Path("www/skarmslackare/bildspel"),)
+
+# Integrations that come with THEopenHome, packed as payload/integrations/<domain>.zip.
+# Each is copied to custom_components/<domain> when it is missing or older.
+INTEGRATIONS_DIR = Path("integrations")
+CUSTOM_COMPONENTS = Path("custom_components")
 
 INCLUDES: tuple[tuple[str, str, str], ...] = (
     ("homeassistant", "packages", "!include_dir_named packages"),
@@ -234,6 +242,65 @@ def ensure_secrets(config: Path, payload: Path, result: SyncResult) -> None:
     result.missing_secrets = missing
 
 
+# --- integrations that come with THEopenHome -----------------------------------
+
+
+def _version(text: str | None) -> tuple[int, ...]:
+    """'0.1.10' -> (0, 1, 10); anything unreadable is the oldest."""
+    if not text:
+        return ()
+    parts = []
+    for piece in re.split(r"[.+-]", str(text)):
+        if not piece.isdigit():
+            break
+        parts.append(int(piece))
+    return tuple(parts)
+
+
+def _installed_version(path: Path) -> str | None:
+    try:
+        return json.loads((path / "manifest.json").read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError):
+        return None
+
+
+def install_integrations(config: Path, payload: Path, domains: Iterable[str], result: SyncResult) -> None:
+    """Copy the bundled integrations that are missing or older than ours.
+
+    A newer one (installed by hand or HACS) is left alone. Home Assistant has
+    to restart to load a copied integration, which result.changed says.
+    """
+    for domain in domains:
+        archive = payload / INTEGRATIONS_DIR / f"{domain}.zip"
+        if not archive.is_file():
+            continue
+        with zipfile.ZipFile(archive) as zf:
+            try:
+                ours = json.loads(zf.read("manifest.json")).get("version")
+            except (KeyError, ValueError):
+                continue
+            dst = config / CUSTOM_COMPONENTS / domain
+            current = _installed_version(dst)
+            if dst.exists() and _version(current) >= _version(ours):
+                continue
+            rel = (CUSTOM_COMPONENTS / domain).as_posix()
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=dst.parent) as tmp:
+                staged = Path(tmp) / domain
+                for member in zf.namelist():
+                    target = (staged / member).resolve()
+                    if not str(target).startswith(str(staged.resolve())):
+                        raise ValueError(f"Unsafe path in {archive.name}: {member}")
+                zf.extractall(staged)
+                if dst.exists():
+                    old = Path(tmp) / f"{domain}.old"
+                    os.replace(dst, old)
+                    result.updated.append(rel)
+                else:
+                    result.added.append(rel)
+                os.replace(staged, dst)
+
+
 # --- main entry point -----------------------------------------------------------
 
 
@@ -243,6 +310,7 @@ def sync(
     modules: Iterable[str],
     all_modules: Iterable[str],
     stamp: str | None = None,
+    integrations: Iterable[str] = (),
 ) -> SyncResult:
     """Bring the THEopenHome files in config up to date with the payload."""
     result = SyncResult()
@@ -283,7 +351,10 @@ def sync(
         for rel_dir in PANEL_DIRS:
             (config / rel_dir).mkdir(parents=True, exist_ok=True)
 
-    # 5. configuration.yaml and secrets.yaml.
+    # 5. Integrations that come with THEopenHome (the wall panels' own).
+    install_integrations(config, payload, integrations, result)
+
+    # 6. configuration.yaml and secrets.yaml.
     ensure_includes(config, result, stamp)
     ensure_secrets(config, payload, result)
     return result

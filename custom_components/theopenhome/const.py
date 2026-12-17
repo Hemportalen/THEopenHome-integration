@@ -14,6 +14,8 @@ CONF_KIND = "kind"
 KIND_HOUSE = "house"
 KIND_WALLSWITCH = "wallswitch"
 KIND_SATELLITE1 = "satellite1"
+KIND_WEATHER = "weather_station"
+WEATHER_UNIQUE_ID = "weather_station"
 HOUSE_UNIQUE_ID = "house"
 
 CONF_MAC = "mac"
@@ -182,3 +184,11 @@ ISSUE_SECRETS = "missing_secrets"
 ISSUE_CONFIG = "configuration_not_updated"
 ISSUE_INVALID = "config_check_failed"
 ISSUE_PREFER_LOCAL = "pipeline_prefer_local"
+
+# Companions: the integrations and apps THEopenHome builds on, installed by
+# itself when missing (option of the house entry, on by default).
+CONF_COMPANIONS = "companions"
+COMPANIONS_DONE = "companions_done"  # in the house entry's data: what was already handled once
+BUNDLED_INTEGRATIONS: dict[str, str] = {"theopenhome_panels": "panels"}  # domain: the module that needs it
+ISSUE_COMPANIONS = "companions_manual"
+NOTIFY_COMPANIONS = "theopenhome_companions"
