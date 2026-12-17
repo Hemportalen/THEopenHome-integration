@@ -15,7 +15,9 @@ micro_wake_word:
   models:
     - model: /config/esphome/theopenhome/wake-words/hej_huset.json
       id: hej_huset
-      # probability_cutoff: 0.97    # tune after testing in the room: higher = fewer false wake-ups
+      # The model's own cutoff is 0.96 (hej_huset.json). Tune after testing in the room:
+      # higher = fewer false wake-ups, lower = fewer misses (0.70 missed 0.8 % in the test).
+      # probability_cutoff: 0.96
 
 globals:
   - id: hej_huset_chosen
