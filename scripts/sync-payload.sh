@@ -22,6 +22,23 @@ cp secrets.example.yaml "$dst/"
 panels="$repo/Wall Panels/Panels/home-assistant"
 if [ -d "$panels" ] && [ "${SKIP_PANELS:-}" != 1 ]; then
   [ "${SKIP_PANELS_BUILD:-}" = 1 ] || "$panels/scripts/sync.sh"
+  # Nova.apk (THEtv), so THEtv can be installed from Home Assistant: $NOVA_APK, or else the
+  # newest THEtv release (tag thetv-v*) of THEopenHome, fetched with gh. SKIP_NOVA=1: none.
+  nova="$panels/custom_components/theopenhome_panels/nova"
+  if [ "${SKIP_NOVA:-}" != 1 ]; then
+    rm -rf "$nova"; mkdir -p "$nova"
+    if [ -n "${NOVA_APK:-}" ]; then
+      cp "$NOVA_APK" "$nova/Nova.apk"
+    else
+      tmp="$(mktemp -d)"
+      asset="$(gh api repos/Hemportalen/THEopenHome/releases --jq '[.[] | select(.tag_name | startswith("thetv-v"))][0] | "\(.tag_name) \(.assets[0].id)"')"
+      echo "Nova.apk from THEtv release ${asset% *}"
+      gh api -H "Accept: application/octet-stream" "repos/Hemportalen/THEopenHome/releases/assets/${asset#* }" > "$tmp/thetv.zip"
+      (cd "$tmp" && unzip -q thetv.zip)
+      cp "$(find "$tmp" -name Nova.apk | head -1)" "$nova/Nova.apk"
+      rm -rf "$tmp"
+    fi
+  fi
   mkdir -p "$dst/integrations"
   (cd "$panels/custom_components/theopenhome_panels" && \
     python3 - "$dst/integrations/theopenhome_panels.zip" <<'PY'

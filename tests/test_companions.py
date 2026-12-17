@@ -83,6 +83,8 @@ def test_payload_carries_the_panels() -> None:
         names = zf.namelist()
     assert manifest["domain"] == "theopenhome_panels"
     assert "frontend/index.html" in names
+    # Nova.apk, so THEtv can be installed from Home Assistant.
+    assert "nova/Nova.apk" in names
     assert not any("__pycache__" in n for n in names)
 
 
