@@ -211,7 +211,7 @@ Copy `custom_components/theopenhome` into `/config/custom_components/` and resta
 
 ## Development
 
-The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome` (it also builds the wall panels and packs them as `payload/integrations/theopenhome_panels.zip`; Node.js is needed), then run the tests:
+The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome` (it also builds the wall panels and packs them as `payload/integrations/theopenhome_panels.zip` with `Nova.apk` from the newest THEtv release, fetched with `gh`, or from `NOVA_APK=/path/to/Nova.apk`; Node.js is needed), then run the tests:
 
 ```bash
 pip install -r requirements_test.txt
