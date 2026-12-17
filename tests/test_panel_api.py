@@ -1,0 +1,132 @@
+"""What the wall panels do with THEopenHome: add a Satellite1, its settings, and a person's role."""
+
+from unittest.mock import patch
+
+from homeassistant.config_entries import SOURCE_ZEROCONF
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+from custom_components.theopenhome import roles
+from custom_components.theopenhome.const import DOMAIN
+from custom_components.theopenhome.panel_api import DATA_PANEL_API, PanelApi, PanelApiError
+
+from .test_devices import _house, _zeroconf
+
+
+def _api(hass: HomeAssistant) -> PanelApi:
+    return hass.data[DOMAIN][DATA_PANEL_API]
+
+
+def _esphome_device(hass: HomeAssistant, mac: str) -> dr.DeviceEntry:
+    esphome = MockConfigEntry(domain="esphome")
+    esphome.add_to_hass(hass)
+    return dr.async_get(hass).async_get_or_create(
+        config_entry_id=esphome.entry_id, identifiers={("esphome", mac)},
+        connections={(dr.CONNECTION_NETWORK_MAC, mac)}, manufacturer="FutureProofHomes", model="Satellite1",
+        name="satellite1-a1b2c3",
+    )
+
+
+async def test_new_satellite1_added_from_a_panel(hass: HomeAssistant) -> None:
+    await _house(hass)
+    kok = ar.async_get(hass).async_create("Kök")
+    card = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_zeroconf("aabbccddee11", "192.168.1.41", "FutureProofHomes.Satellite1")
+    )
+    assert card["step_id"] == "found"
+    api = _api(hass)
+    assert [s["mac"] for s in api.found()] == ["aa:bb:cc:dd:ee:11"]
+
+    with pytest_raises("no_name"):
+        await api.add("aa:bb:cc:dd:ee:11", "  ", kok.id)
+
+    async def esphome(hass: HomeAssistant, info: dict) -> bool:
+        _esphome_device(hass, info["mac"])
+        return True
+
+    with patch("custom_components.theopenhome.panel_api.async_add_to_esphome", side_effect=esphome):
+        entry_id = await api.add("aa:bb:cc:dd:ee:11", "Lisas rum", kok.id)
+        await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry_id)
+    assert entry.title == "Lisas rum" and entry.data["kind"] == "satellite1"
+    device = dr.async_get(hass).async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:11")})
+    assert device.name_by_user == "Lisas rum" and device.area_id == kok.id
+    assert api.found() == []
+    # The card in Home Assistant is gone too.
+    assert not [f for f in hass.config_entries.flow.async_progress() if f["flow_id"] == card["flow_id"]]
+    assert api.satellites() == [{"entry_id": entry_id, "name": "Lisas rum", "area": kok.id, "room": "Kök"}]
+
+
+class pytest_raises:  # noqa: N801 - a small helper, like pytest.raises with the error's key
+    def __init__(self, key: str) -> None:
+        self.key = key
+
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, kind, value, _tb) -> bool:  # noqa: ANN001
+        assert kind is PanelApiError and value.key == self.key, f"expected PanelApiError({self.key})"
+        return True
+
+
+async def test_satellite1_settings_from_a_panel(hass: HomeAssistant) -> None:
+    await _house(hass)
+    sov = ar.async_get(hass).async_create("Sovrum")
+    device = _esphome_device(hass, "aa:bb:cc:dd:ee:11")
+    ent_reg = er.async_get(hass)
+    esphome = hass.config_entries.async_entries("esphome")[0]
+
+    def add(domain, key, state, translation_key=None, name=None, options=None):
+        e = ent_reg.async_get_or_create(domain, "esphome", key, device_id=device.id, config_entry=esphome,
+                                        translation_key=translation_key, original_name=name)
+        hass.states.async_set(e.entity_id, state, {"options": options} if options else {})
+        return e.entity_id
+
+    wake = add("select", "ww", "Okay Nabu", translation_key="wake_word", options=["Okay Nabu", "Hey Jarvis"])
+    add("select", "sens", "Slightly sensitive", name="Wake word sensitivity", options=["Slightly sensitive", "Very sensitive"])
+    sound = add("switch", "snd", "on", name="Wake sound")
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="aa:bb:cc:dd:ee:11", title="Lisas rum", data={"kind": "satellite1", "mac": "aa:bb:cc:dd:ee:11"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    api = _api(hass)
+
+    got = api.settings(entry.entry_id)
+    assert got["online"] and got["voice"]["wake_word"] == {"value": "Okay Nabu", "options": ["Okay Nabu", "Hey Jarvis"]}
+    assert got["voice"]["wake_sound"] == {"value": True, "options": []}
+    assert got["reply"]["value"] == "room" and got["role"][roles.CONF_CONTROL] is True
+
+    selects = async_mock_service(hass, "select", "select_option")
+    off = async_mock_service(hass, "switch", "turn_off")
+    await api.save(entry.entry_id, {
+        "name": "Lisa", "area": sov.id,
+        "voice": {"wake_word": "Hey Jarvis", "wake_sound": False},
+        "reply": "satellite",
+        "role": {"child": True, "age": 9, "roles": ["homework", "bogus"], "instructions": " Läs högt ", "control": False},
+    })
+    await hass.async_block_till_done()
+    assert [(c.data["entity_id"], c.data["option"]) for c in selects] == [(wake, "Hey Jarvis")]
+    assert [c.data["entity_id"] for c in off] == [sound]
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry.title == "Lisa" and entry.options["reply"] == "satellite"
+    assert entry.options["role"] == {"person": "", "child": True, "age": 9, "roles": ["homework"], "instructions": "Läs högt", "control": False}
+    assert dr.async_get(hass).async_get(device.id).area_id == sov.id
+
+    with pytest_raises("not_found"):
+        api.settings("nope")
+
+
+async def test_person_role_follows_the_voice(hass: HomeAssistant) -> None:
+    house = await _house(hass)
+    hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
+    api = _api(hass)
+    assert api.person_role("Lisa")[roles.CONF_CHILD] is False
+    api.set_person_role("Lisa", {"child": True, "age": 9, "roles": ["bedtime"], "control": False})
+    # A person without a person entity yet: the same name the voice profile gets.
+    api.set_person_role("Måns", {"child": False, "instructions": "Kort och tydligt"})
+    people = hass.config_entries.async_get_entry(house.entry_id).options["people"]
+    assert people["person.lisa"] == {"child": True, "age": 9, "roles": ["bedtime"], "instructions": "", "control": False}
+    assert people["person.mans"]["instructions"] == "Kort och tydligt"
+    assert api.person_role("lisa")["age"] == 9
