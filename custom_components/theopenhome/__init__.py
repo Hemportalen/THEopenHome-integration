@@ -57,6 +57,7 @@ from .const import (
     REQUIRED_MODULES,
     SERVICE_ANSWER,
 )
+from . import panel_api
 from .installer import SyncResult, restore_backup, sync
 from .timers import Timers
 from .devices import async_apply_name_and_area, async_link_device, device_for_mac, entry_kind
@@ -77,6 +78,8 @@ def selected_modules(entry: ConfigEntry) -> list[str]:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the house or one device."""
+    # What the wall panels do with THEopenHome (Satellite1, roles), see panel_api.
+    panel_api.async_setup(hass)
     await _async_start_manager(hass, entry)
     if entry_kind(entry) == KIND_HOUSE:
         return await _async_setup_house(hass, entry)
