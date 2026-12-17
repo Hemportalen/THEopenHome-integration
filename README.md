@@ -50,7 +50,7 @@ THEopenHome adds what it builds on, once each, in the background:
 
 | What | How |
 |---|---|
-| THEopenHome Panels | Comes with THEopenHome and is copied into `custom_components` when the Panels module is chosen and it is missing or older. A restart repair follows. A newer copy (HACS, by hand) is left alone. |
+| THEhomeDisplay | Comes with THEopenHome and is copied into `custom_components` when the Panels module is chosen and it is missing or older. A restart repair follows. A newer copy (HACS, by hand) is left alone. |
 | Meteorologisk institutt (Met.no) | Added for the home's position, as Home Assistant's own onboarding does. |
 | ESPHome Device Builder | On Home Assistant OS: the app is installed and started. |
 | Music Assistant | On Home Assistant OS: the app is installed and started (its store repository is added if needed) and the integration it announces is added without asking. |

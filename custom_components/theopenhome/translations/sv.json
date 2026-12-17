@@ -10,7 +10,7 @@
         },
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
-          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "add": {
@@ -49,7 +49,7 @@
         },
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
-          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "pick": {
@@ -119,7 +119,7 @@
         },
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
-          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "ws_slots": {

@@ -10,7 +10,7 @@
         },
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
-          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "add": {
@@ -49,7 +49,7 @@
         },
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
-          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "pick": {
@@ -119,7 +119,7 @@
         },
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
-          "companions": "THEopenHome Panels, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "ws_slots": {
