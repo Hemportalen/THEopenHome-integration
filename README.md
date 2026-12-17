@@ -165,6 +165,10 @@ The work is done on the Mac Studio, next to Ollama, by THEopenHome's **brain** (
 - **Safe actions only:** Home Assistant checks every action again: only entities exposed to the assistant, and never unlocking, disarming or opening.
 - `sensor.theopenhome_assistant_suggestion` holds the suggestion; the buttons and the action `theopenhome.suggestion_answer` answer it.
 
+## New owner
+
+When the house is sold, the seller hands it over on a wall panel (**Admin › Ny ägare**): a backup is made, people, phones, voices, cars and what the house has learned are removed, and the buyer gets a one-time house code and a guided **Välkommen hem**. THEopenHome's part is the service `theopenhome.new_owner` (administrators only), also under the house's **Configure › New owner**: it forgets every voice and role and the brain's history, habits and suggestions, and the brain learns only from the handover on. See [Owner change](https://github.com/Hemportalen/THEopenHome/blob/main/Home%20Assistant/docs/owner-change.md) in the main repository.
+
 ## Who is speaking
 
 Each person in the house gets a voice profile, so the assistant knows who is asking and uses that person's own role in every room. It runs on the Mac Studio too (an ECAPA-TDNN model in the brain); no recordings are kept, only voice prints.

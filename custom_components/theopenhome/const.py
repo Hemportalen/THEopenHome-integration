@@ -56,12 +56,14 @@ BRAIN_OPTIONS = (
     "voice_id",
 )
 SERVICE_ANSWER = "suggestion_answer"
+SERVICE_NEW_OWNER = "new_owner"
 
 # Who is speaking (options of the house entry).
 CONF_VOICE_ID = "voice_id"  # recognise who is speaking (on by default with the brain)
 CONF_STT = "stt"  # the speech-to-text THEopenHome passes the audio on to (Whisper), found by itself
 CONF_VOICE_RESTORE = "voice_restore"  # {pipeline ID: its own speech-to-text}, to put back when turned off
 CONF_PEOPLE = "people"  # {person entity ID: role}
+CONF_NEW_OWNER_SINCE = "new_owner_since"  # when the house got a new owner: the brain learns only from then on
 ISSUE_ENROLL = "voice_enroll"  # + "_" + person object ID
 
 PAYLOAD_DIR = Path(__file__).parent / "payload"

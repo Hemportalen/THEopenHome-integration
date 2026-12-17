@@ -81,6 +81,17 @@ class Brain:
         self.store.forget_before(start - 7 * 24 * 3600)
         return self.habits
 
+    def forget_all(self, now: float | None = None) -> None:
+        """A new owner: the history, habits, feedback and suggestion are the old owner's; forget them."""
+        now = now or time.time()
+        self.store.forget_before(now + 1)
+        self.habits = []
+        self.store.set("habits", [])
+        self.started = {}
+        self.last_fingerprint = None
+        self.last_ask = 0.0
+        self._set_current(None)
+
     def describe_habits(self) -> list[str]:
         return [h.describe(self.house.entities, self.house.language) for h in self.habits]
 

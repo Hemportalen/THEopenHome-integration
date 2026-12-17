@@ -191,6 +191,18 @@ async def test_service(client) -> None:
     assert (await (await client.post("/feedback", json={"id": "x", "answer": "accept"}, headers=auth)).json()) == {"ok": False}
 
 
+async def test_new_owner_forgets_the_memory(client) -> None:
+    auth = {"Authorization": "Bearer hemligt"}
+    await client.post("/house", json={"entities": ENTITIES}, headers=auth)
+    events = [list(e) for e in kitchen_weeks(datetime(2026, 11, 2, tzinfo=TZ))]
+    await client.post("/history", json={"events": events, "last": True}, headers=auth)
+    assert (await (await client.get("/health", headers=auth)).json())["days"] > 20
+    assert (await client.delete("/memory", headers=auth)).status == 200
+    health = await (await client.get("/health", headers=auth)).json()
+    assert health["days"] == 0 and health["habits"] == 0
+    assert (await (await client.get("/habits", headers=auth)).json())["habits"] == []
+
+
 # ------------------------------------------------------------------ voices
 
 from theopenhome_brain.voice import Voices  # noqa: E402
