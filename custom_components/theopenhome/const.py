@@ -14,6 +14,8 @@ CONF_KIND = "kind"
 KIND_HOUSE = "house"
 KIND_WALLSWITCH = "wallswitch"
 KIND_SATELLITE1 = "satellite1"
+KIND_WEATHER = "weather_station"
+WEATHER_UNIQUE_ID = "weather_station"
 HOUSE_UNIQUE_ID = "house"
 
 CONF_MAC = "mac"

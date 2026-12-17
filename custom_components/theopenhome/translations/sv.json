@@ -54,6 +54,35 @@
         "data": {
           "devices": "Enheter"
         }
+      },
+      "weather": {
+        "title": "Väderstation",
+        "description": "Vilket märke är väderstationen? Panelerna och huset använder sedan dess utetemperatur, vind, regn och sol i stället för prognosen.",
+        "data": {
+          "brand": "Märke"
+        }
+      },
+      "weather_integration": {
+        "title": "Lägg till {brand} i Home Assistant först",
+        "description": "{help}\n\n[Lägg till integrationen]({link})\n\nTryck på Skicka när den är tillagd, så hittar THEopenHome stationen."
+      },
+      "weather_station": {
+        "title": "Din {brand}-station",
+        "description": "Välj stationen. Netatmo har en enhet per modul: välj utomhusmodulen, vindmätaren och regnmätaren. Ge den ett namn och, om du vill, rummet den sitter i.",
+        "data": {
+          "devices": "Station",
+          "name": "Namn",
+          "area": "Rum"
+        }
+      },
+      "reconfigure_weather": {
+        "title": "{name}",
+        "description": "Välj stationens enheter, namn och rum.",
+        "data": {
+          "devices": "Station",
+          "name": "Namn",
+          "area": "Rum"
+        }
       }
     },
     "abort": {
@@ -63,9 +92,17 @@
       "no_devices_found": "Inga THEopenHome-enheter hittades som inte redan är tillagda. Anslut enheten till nätverket, så hittar Home Assistant den själv.",
       "nothing_chosen": "Ingen enhet valdes.",
       "reconfigure_successful": "Sparat.",
-      "single_instance_allowed": "THEopenHome är redan installerat."
+      "single_instance_allowed": "THEopenHome är redan installerat.",
+      "no_weather_station": "Home Assistant har ingen väderstation från {brand} än. Lägg till stationens integration och se till att den skickar värden, och försök sedan igen."
     },
-    "flow_title": "{name}"
+    "flow_title": "{name}",
+    "error": {
+      "integration_missing": "Integrationen är inte tillagd än.",
+      "no_weather_values": "Inga utevärden (temperatur, vind, regn, sol) hittades på de valda enheterna."
+    },
+    "create_entry": {
+      "weather_station": "Väderstationen är tillagd. Väggpanelerna visar nu de här värdena:\n\n{values}"
+    }
   },
   "options": {
     "step": {
@@ -251,6 +288,10 @@
           "satellite": "Satellite1",
           "delete": "Radera alla inspelningar i stället (när träningen är klar)"
         }
+      },
+      "weather_values": {
+        "title": "{name}",
+        "description": "Värdena som huset använder från stationen:\n\n{values}\n\nTryck på Skicka för att leta igen, till exempel efter att en ny sensor lagts till. Välj en annan station under Konfigurera om."
       }
     },
     "abort": {

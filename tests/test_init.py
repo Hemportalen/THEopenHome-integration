@@ -25,10 +25,11 @@ async def test_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["options"] == {CONF_MODULES: ["presence", "lighting"]}
 
+    # The house is there: adding again adds a device (here only a weather station).
     again = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    assert again["type"] is FlowResultType.ABORT
+    assert again["step_id"] == "weather"
 
 
 async def test_setup_installs_files_labels_and_issues(hass: HomeAssistant) -> None:

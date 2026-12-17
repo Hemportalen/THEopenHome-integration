@@ -26,7 +26,7 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.check_config import async_check_ha_config_file
 import voluptuous as vol
 
-from . import get_to_know, voice_id
+from . import get_to_know, voice_id, weather_station
 from .brain_link import BrainError, BrainLink
 from .const import (
     ALL_MODULES,
@@ -47,6 +47,7 @@ from .const import (
     ISSUE_SECRETS,
     KIND_HOUSE,
     KIND_WALLSWITCH,
+    KIND_WEATHER,
     LABELS,
     PAYLOAD_DIR,
     REQUIRED_MODULES,
@@ -149,6 +150,11 @@ def _register_services(hass: HomeAssistant) -> None:
 
 async def _async_setup_device(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """One device (a THEwallSwitch or a Satellite1): its row, name and room."""
+    if entry_kind(entry) == KIND_WEATHER:
+        # The station belongs to its own integration; THEopenHome only labels its sensors.
+        weather_station.async_setup(hass, entry)
+        hass.data[DOMAIN][entry.entry_id] = {}
+        return True
     async_link_device(hass, entry)
     if entry.data.get(CONF_APPLY):
         _apply_once(hass, entry)
@@ -267,6 +273,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     The installed files are left in place, so the house keeps working.
     Delete /config/packages/theopenhome by hand to remove them.
     """
+    if entry_kind(entry) == KIND_WEATHER:
+        weather_station.async_clear(hass)
     if entry_kind(entry) != KIND_HOUSE:
         return
     for issue in (ISSUE_RESTART, ISSUE_SECRETS, ISSUE_CONFIG, ISSUE_INVALID):

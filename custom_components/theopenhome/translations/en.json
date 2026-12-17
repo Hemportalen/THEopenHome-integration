@@ -54,6 +54,35 @@
         "data": {
           "devices": "Devices"
         }
+      },
+      "weather": {
+        "title": "Weather station",
+        "description": "Which brand is the weather station? The panels and the house then use its outdoor temperature, wind, rain and sun instead of the forecast.",
+        "data": {
+          "brand": "Brand"
+        }
+      },
+      "weather_integration": {
+        "title": "Add {brand} to Home Assistant first",
+        "description": "{help}\n\n[Add the integration]({link})\n\nPress Submit when it is added, and THEopenHome finds the station."
+      },
+      "weather_station": {
+        "title": "Your {brand} station",
+        "description": "Choose the station. Netatmo has one device per module: choose the outdoor module, the wind gauge and the rain gauge. Give it a name and, if you like, the room it is in.",
+        "data": {
+          "devices": "Station",
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_weather": {
+        "title": "{name}",
+        "description": "Choose the station's devices, name and room.",
+        "data": {
+          "devices": "Station",
+          "name": "Name",
+          "area": "Room"
+        }
       }
     },
     "abort": {
@@ -63,9 +92,17 @@
       "no_devices_found": "No THEopenHome devices found that are not added yet. Connect the device to the network; Home Assistant finds it by itself.",
       "nothing_chosen": "No device was chosen.",
       "reconfigure_successful": "Saved.",
-      "single_instance_allowed": "THEopenHome is already set up."
+      "single_instance_allowed": "THEopenHome is already set up.",
+      "no_weather_station": "Home Assistant has no {brand} weather station yet. Add the station's integration and make sure it reports values, then try again."
     },
-    "flow_title": "{name}"
+    "flow_title": "{name}",
+    "error": {
+      "integration_missing": "The integration is not added yet.",
+      "no_weather_values": "No outdoor values (temperature, wind, rain, sun) were found on the chosen devices."
+    },
+    "create_entry": {
+      "weather_station": "The weather station is added. The wall panels now show these values:\n\n{values}"
+    }
   },
   "options": {
     "step": {
@@ -251,6 +288,10 @@
           "satellite": "Satellite1",
           "delete": "Delete all recordings instead (when the training is done)"
         }
+      },
+      "weather_values": {
+        "title": "{name}",
+        "description": "The values the house uses from the station:\n\n{values}\n\nPress Submit to look again, for example after a new sensor was added. Choose another station under Reconfigure."
       }
     },
     "abort": {
