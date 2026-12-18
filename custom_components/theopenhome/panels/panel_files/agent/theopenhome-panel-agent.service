@@ -1,0 +1,12 @@
+[Unit]
+Description=THEopenHome panel agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/theopenhome-panel/agent/theopenhome_panel_agent.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

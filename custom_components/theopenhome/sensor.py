@@ -14,7 +14,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .brain_link import SIGNAL_SUGGESTION, BrainLink
 from .const import DOMAIN, TITLE
+from .devices import entry_kind
 from .get_to_know import SIGNAL_WAKE_WORD, optimizer
+from .panels import sensor as panel_sensor
+from .panels.const import PANEL_KINDS
 
 # The panels find the suggestion by this unique ID.
 UNIQUE_ID = "theopenhome_assistant_suggestion"
@@ -31,6 +34,9 @@ def link(hass: HomeAssistant, entry: ConfigEntry) -> BrainLink | None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
+    if entry_kind(entry) in PANEL_KINDS:
+        await panel_sensor.async_setup_entry(hass, entry, add)
+        return
     # Up to version 0.4 the suggestion was a template sensor in the assistant
     # package. Remove what is left of it, so this one gets its entity ID.
     entities = er.async_get(hass)

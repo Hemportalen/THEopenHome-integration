@@ -50,7 +50,6 @@ THEopenHome adds what it builds on, once each, in the background:
 
 | What | How |
 |---|---|
-| THEhomeDisplay | Comes with THEopenHome and is copied into `custom_components` when the Panels module is chosen and it is missing or older. A restart repair follows. A newer copy (HACS, by hand) is left alone. |
 | Meteorologisk institutt (Met.no) | Added for the home's position, as Home Assistant's own onboarding does. |
 | ESPHome Device Builder | On Home Assistant OS: the app is installed and started. |
 | Music Assistant | On Home Assistant OS: the app is installed and started (its store repository is added if needed) and the integration it announces is added without asking. |
@@ -150,6 +149,19 @@ This needs **THEopenHome** as the conversation agent, with *Prefer handling comm
 
 **Timers** ring in the same speakers with THEopenHome's Satellite1 firmware (`theopenhome/timers.yaml`). THEopenHome says *"Timern pasta är klar"* every few seconds until it is stopped. Say "Stop" or press the Satellite1's button, as before. Without a speaker in the room, or without Home Assistant, the Satellite1 rings itself. THEopenHome puts the firmware parts in `/config/esphome/theopenhome/`, where the ESPHome Device Builder finds them. The trained "Hej huset" model goes there too.
 
+## Wall panels (THEhomePanel) and THEtv
+
+The wall panels and the TVs with THEtv are THEopenHome devices, each with its own row under **Settings → Devices & services → THEopenHome** (the code is in `custom_components/theopenhome/panels/`).
+
+- **Found on the network, one card per kind.** Panels (a Raspberry Pi with *panel* in its hostname) found at the same time share one card, **Wall panels (3)**, and are installed one after the other with one login over SSH; the password is never stored. TVs with THEtv share one card too and are added one at a time, each with the code it shows. **Add device → Wall panel / THEtv** adds one by its address.
+- **A TV without THEtv** (an Android TV or Google TV with its own home screen) gets the card **TV without THEtv**: it installs THEtv from Home Assistant and then, on the same card, asks for the code the TV shows, its room and which IR transmitter learns its power button.
+- **On a panel**, every device found (a panel, a TV, a Satellite1, a THEwallSwitch, an Everything Presence Pro) is added after the house code, also when Admin is unlocked. Home Assistant checks the code.
+- **Each panel** has brightness, screen on/off, orientation, room, Bluetooth proxy, restart, shutdown, reload, online, CPU temperature, IP address, last boot and agent updates. **Reconfigure** installs a re-flashed panel again and keeps its settings. **Each TV** has power on and off, whether the screen is on, and *Restore the TV*; **Reconfigure** pairs its power button again.
+- The panel UI is served at `/theopenhome-panel/`, the agent files at `/theopenhome-panel/agent/` (checked against SHA-256 sums). The settings (house, panels, people, number plates, the house code as a salted hash) are in `.storage/theopenhome_panels`.
+- **New house code** (`theopenhome.new_house_code`, in Developer tools › Actions) gives a one-time code when the house code is forgotten.
+
+**Moving from THEhomeDisplay.** Up to version 0.12 the panels and TVs were a separate integration, THEhomeDisplay, that THEopenHome copied into `custom_components`. With 0.13 THEopenHome removes it and asks for one restart; after it, every panel and TV is listed under THEopenHome with the same devices, entity IDs, rooms, names, settings, house code and Admin PIN, and the TVs keep their login and power button. The panels need no new install.
+
 ## Everything Presence Pro
 
 The [Everything Presence Pro](https://docs.everythingsmart.io/s/products/doc/everything-presence-pro-nh3fIXmow9) from Everything Smart Technology sees who is in a room and where. ESPHome talks to it; THEopenHome gives it a row, and the wall panels set it up by touch:
@@ -221,7 +233,7 @@ Copy `custom_components/theopenhome` into `/config/custom_components/` and resta
 
 ## Development
 
-The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome` (it also builds the wall panels and packs them as `payload/integrations/theopenhome_panels.zip` with `Nova.apk` from the newest THEtv release, fetched with `gh`, or from `NOVA_APK=/path/to/Nova.apk`; Node.js is needed), then run the tests:
+The files in `custom_components/theopenhome/payload/` come from the main THEopenHome repository. Update them with `scripts/sync-payload.sh /path/to/THEopenHome` (it also builds the wall panel UI and copies it, the panel installer and agent, and `Nova.apk` from the newest THEtv release, fetched with `gh`, or from `NOVA_APK=/path/to/Nova.apk`, into `custom_components/theopenhome/panels/`; Node.js is needed), then run the tests:
 
 ```bash
 pip install -r requirements_test.txt

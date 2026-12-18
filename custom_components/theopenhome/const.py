@@ -194,6 +194,8 @@ ISSUE_PREFER_LOCAL = "pipeline_prefer_local"
 # itself when missing (option of the house entry, on by default).
 CONF_COMPANIONS = "companions"
 COMPANIONS_DONE = "companions_done"  # in the house entry's data: what was already handled once
-BUNDLED_INTEGRATIONS: dict[str, str] = {"theopenhome_panels": "panels"}  # domain: the module that needs it
+# Integrations copied into custom_components (domain: the module that needs it). None now:
+# the wall panels, once THEhomeDisplay, are part of THEopenHome (see panels/migrate.py).
+BUNDLED_INTEGRATIONS: dict[str, str] = {}
 ISSUE_COMPANIONS = "companions_manual"
 NOTIFY_COMPANIONS = "theopenhome_companions"

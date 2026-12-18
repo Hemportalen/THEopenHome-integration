@@ -10,7 +10,7 @@
         },
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
-          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
+          "companions": "Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "add": {
@@ -49,7 +49,7 @@
         },
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
-          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
+          "companions": "Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "pick": {
@@ -87,6 +87,164 @@
           "name": "Namn",
           "area": "Rum"
         }
+      },
+      "credentials": {
+        "title": "Ny panel hittad: {name}",
+        "description": "En Raspberry Pi som heter {name} hittades på {host}. Skriv användarnamnet och lösenordet du valde i Raspberry Pi Imager, så installerar Home Assistant panelens mjukvara. Lösenordet används bara till det och sparas inte.",
+        "data": {
+          "name": "Namn",
+          "username": "Användarnamn",
+          "password": "Lösenord"
+        }
+      },
+      "panel_reconfigure": {
+        "title": "Installera {name} igen",
+        "description": "Använd detta när panelen har fått en ny eller nyflashad SSD. Ange adressen samt användarnamn och lösenord från Raspberry Pi Imager. Home Assistant installerar panelens mjukvara igen och panelens inställningar finns kvar. Lösenordet används bara för installationen och sparas inte.",
+        "data": {
+          "host": "Värdnamn eller IP-adress",
+          "username": "Användarnamn",
+          "password": "Lösenord"
+        }
+      },
+      "panel": {
+        "title": "Lägg till en väggpanel",
+        "description": "Flasha panelens SSD med Raspberry Pi OS i Raspberry Pi Imager med SSH påslaget, ett användarnamn, ett lösenord och ett värdnamn (Wi-Fi tomt för PoE). Koppla in panelen och skriv dess adress här. Home Assistant installerar panelens mjukvara över nätverket; lösenordet används bara till det och sparas inte.",
+        "data": {
+          "host": "Värdnamn eller IP-adress",
+          "name": "Namn",
+          "username": "Användarnamn (från Raspberry Pi Imager)",
+          "password": "Lösenord"
+        }
+      },
+      "tv": {
+        "title": "Lägg till en TV",
+        "description": "Installera THEtv på TV:n först. Skriv sedan TV:ns adress (Inställningar > Nätverk på TV:n). TV-apparater i nätverket hittas oftast av sig själva.",
+        "data": {
+          "host": "TV:ns adress"
+        }
+      },
+      "tv_pair": {
+        "title": "Koppla THEtv {name}",
+        "description": "TV:n ({host}) visar nu en sexsiffrig kod. Skriv in den här och välj rummet TV:n står i. TV:n får en egen inloggning i Home Assistant; inget lösenord skrivs på TV:n.",
+        "data": {
+          "code": "Koden på TV:n",
+          "room": "Rum"
+        }
+      },
+      "tv_power": {
+        "title": "Para AV/PÅ för {name}",
+        "description": "För att Home Assistant ska kunna slå på TV:n när den är avstängd (till exempel när någon ringer på dörren) lär sig en IR-sändare AV/PÅ från TV:ns egen fjärrkontroll. TV:ns märke spelar ingen roll.\n\nVälj IR-sändaren som ser TV:n. Rummets IR-sändare står först.",
+        "data": {
+          "emitter": "IR-sändare"
+        }
+      },
+      "tv_learn_ready": {
+        "title": "Ta fram TV:ns fjärrkontroll",
+        "description": "Håll fjärrkontrollen till {name} riktad mot **{device}**. När du trycker Skicka har du 5 sekunder på dig att trycka AV/PÅ."
+      },
+      "tv_learn_failed": {
+        "title": "Ingen signal",
+        "description": "Ingen signal kom från fjärrkontrollen inom 5 sekunder. Rikta TV:ns fjärrkontroll mot IR-enheten, närmare, och försök igen.",
+        "menu_options": {
+          "tv_learn_ready": "Försök igen",
+          "tv_power": "Välj en annan IR-sändare",
+          "tv_finish": "Hoppa över (gör det senare)"
+        }
+      },
+      "tv_check": {
+        "title": "Prova AV/PÅ",
+        "description": "AV/PÅ för {name} är inlärd. Vill du prova att Home Assistant kan stänga av och starta TV:n?",
+        "menu_options": {
+          "tv_test": "Testa AV/PÅ nu (TV:n stängs av och startar igen efter 10 sekunder)",
+          "tv_finish": "Klart",
+          "tv_power": "Lär in igen"
+        }
+      },
+      "tv_tested": {
+        "title": "Fungerade det?",
+        "description": "TV:n fick AV och tio sekunder senare PÅ. Stängdes den av och startade igen?",
+        "menu_options": {
+          "tv_finish": "Det fungerade",
+          "tv_test": "Testa igen",
+          "tv_power": "Försök igen (lär in igen eller annan IR-sändare)"
+        }
+      },
+      "tv_test_failed": {
+        "title": "Kunde inte skicka",
+        "description": "Home Assistant kunde inte skicka AV/PÅ. Kontrollera att IR-sändaren är tillgänglig i Home Assistant.",
+        "menu_options": {
+          "tv_power": "Välj en annan IR-sändare",
+          "tv_test": "Testa igen",
+          "tv_finish": "Spara ändå"
+        }
+      },
+      "panel_found": {
+        "title": "THEhomePanel hittad",
+        "description": "Nya väggpaneler har hittats i nätverket. Tryck Skicka för att se alla och installera dem."
+      },
+      "panel_pick": {
+        "title": "Välj väggpaneler",
+        "description": "{count} väggpaneler hittades och är inte installerade än. Välj vilka som ska installeras nu. De installeras en i taget med samma inloggning.",
+        "data": {
+          "panels": "Väggpaneler"
+        }
+      },
+      "credentials_many": {
+        "title": "Installera {count} väggpaneler",
+        "description": "Installerar {names}. Skriv användarnamnet och lösenordet du valde i Raspberry Pi Imager (samma på alla paneler). Lösenordet används bara till installationen och sparas inte.",
+        "data": {
+          "username": "Användarnamn",
+          "password": "Lösenord"
+        }
+      },
+      "tv_found": {
+        "title": "THEtv hittad",
+        "description": "Nya TV-apparater med THEtv har hittats i nätverket. Tryck Skicka för att se alla. Varje TV visar sin egen kod, så de kopplas en i taget."
+      },
+      "tv_pick": {
+        "title": "Välj TV-apparater",
+        "description": "{count} TV-apparater hittades och är inte tillagda än. Välj vilka som ska läggas till nu.",
+        "data": {
+          "tvs": "TV-apparater"
+        }
+      },
+      "plain_tv_found": {
+        "title": "TV utan THEtv",
+        "description": "En eller flera TV-apparater i nätverket kör sin egen hemskärm i stället för THEtv. Tryck Skicka för att se vilka och hur du installerar THEtv."
+      },
+      "plain_tv_steps": {
+        "title": "Installera THEtv",
+        "description": "De här TV-apparaterna kör inte THEtv:\n\n{tvs}\n\nInstallera THEtv på var och en:\n\n1. På TV:n: Inställningar > System > Om, tryck sju gånger på **Version**. Sedan Utvecklaralternativ > slå på **USB-felsökning**.\n2. På en dator i samma nätverk: ladda ner THEtv och starta **Installera Nova** (Mac eller Windows). Den hittar TV:n själv. Godkänn datorn på TV:n när den frågar.\n3. När THEtv startar på TV:n dyker den upp här som ett THEtv-kort med en kod för att lägga till den.\n\nInstruktioner och nedladdning: {url}\n\nSkicka: du får frågan igen om en vecka. Kryssa för de TV-apparater som ska behålla sin egen hemskärm, så frågar vi aldrig om dem igen.",
+        "data": {
+          "never": "Inte på de här TV-apparaterna"
+        }
+      },
+      "plain_tv": {
+        "title": "Installera THEtv",
+        "description": "Installera THEtv direkt från Home Assistant, eller visa stegen för datorinstalleraren.",
+        "menu_options": {
+          "plain_tv_install": "Installera från Home Assistant",
+          "plain_tv_steps": "Visa stegen (dator)"
+        }
+      },
+      "plain_tv_install": {
+        "title": "Vilken TV?",
+        "description": "Välj TV:n som THEtv ska installeras på.",
+        "data": {
+          "tv": "TV"
+        }
+      },
+      "plain_tv_result": {
+        "title": "THEtv installerades inte",
+        "description": "THEtv kunde inte installeras på {name}.\n\n{detail}\n\nTryck Skicka för att försöka igen."
+      },
+      "plain_tv_pair": {
+        "title": "Lägg till THEtv {name}",
+        "description": "THEtv är installerat. TV:n visar nu en sexsiffrig kod. Skriv in den här och välj rummet TV:n står i. Sedan parar du TV:ns AV/PÅ-knapp.",
+        "data": {
+          "code": "Koden på TV:n",
+          "room": "Rum"
+        }
       }
     },
     "abort": {
@@ -97,15 +255,43 @@
       "nothing_chosen": "Ingen enhet valdes.",
       "reconfigure_successful": "Sparat.",
       "single_instance_allowed": "THEopenHome är redan installerat.",
-      "no_weather_station": "Home Assistant har ingen väderstation från {brand} än. Lägg till stationens integration och se till att den skickar värden, och försök sedan igen."
+      "no_weather_station": "Home Assistant har ingen väderstation från {brand} än. Lägg till stationens integration och se till att den skickar värden, och försök sedan igen.",
+      "install_failed": "Installationen misslyckades:\n\n{detail}",
+      "no_ha_url": "Home Assistant känner inte till sin egen lokala adress. Ange den under Inställningar → System → Nätverk.",
+      "not_a_tv": "Det här är ingen THEtv-TV.",
+      "tv_cannot_connect": "Når inte TV:n. Kontrollera att den är på och att THEtv är installerat.",
+      "tv_power_saved": "AV/PÅ för TV:n är sparad.",
+      "plain_tv_none": "Det finns inga TV-apparater utan THEtv att fråga om just nu.",
+      "plain_tv_later": "OK. Du får frågan igen om en vecka för de TV-apparater som fortfarande saknar THEtv.",
+      "plain_tv_installed": "THEtv är installerat på {name} och är nu dess hemskärm. Ett THEtv-kort dyker upp strax: lägg till TV:n där med koden som den visar.",
+      "plain_tv_added": "THEtv {name} är tillagd."
     },
     "flow_title": "{name}",
     "error": {
       "integration_missing": "Integrationen är inte tillagd än.",
-      "no_weather_values": "Inga utevärden (temperatur, vind, regn, sol) hittades på de valda enheterna."
+      "no_weather_values": "Inga utevärden (temperatur, vind, regn, sol) hittades på de valda enheterna.",
+      "invalid_auth": "Fel användarnamn eller lösenord.",
+      "cannot_connect": "Når inte panelen över SSH. Kontrollera att den är på, inkopplad och att SSH slogs på i Raspberry Pi Imager.",
+      "wrong_code": "Det är inte koden på TV:n. Titta på TV:n och försök igen.",
+      "tv_cannot_connect": "Når inte TV:n. Kontrollera att den är på och att THEtv är installerat.",
+      "adb_refused": "TV:n svarar inte på ADB. Slå på USB-felsökning på TV:n (Inställningar > System > Utvecklaralternativ). TV-apparater som bara har \"Trådlös felsökning\" med parkopplingskod behöver datorinstalleraren.",
+      "adb_not_allowed": "TV:n godkände inte Home Assistant. Välj \"Tillåt alltid\" och OK när TV:n frågar \"Tillåt USB-felsökning?\".",
+      "adb_timeout": "Ingen svarade på frågan på TV:n i tid. Försök igen och tryck OK på TV:n.",
+      "not_android_tv": "Det här är ingen Android TV eller Google TV.",
+      "android_too_old": "THEtv kräver Android 8 eller senare.",
+      "no_apk": "Nova.apk saknas. Uppdatera THEopenHome, eller lägg Nova.apk i config/theopenhome/.",
+      "install_failed": "Installationen misslyckades.",
+      "no_receiver": "Den här IR-enheten kan inte lyssna, och det finns ingen IR-mottagare i huset att lära in AV/PÅ med."
     },
     "create_entry": {
-      "weather_station": "Väderstationen är tillagd. Väggpanelerna visar nu de här värdena:\n\n{values}"
+      "weather_station": "Väderstationen är tillagd. Väggpanelerna visar nu de här värdena:\n\n{values}",
+      "partly_installed": "Installerat. De här panelerna kunde inte installeras och får ett nytt kort: {failed}."
+    },
+    "progress": {
+      "install": "Installerar panelens mjukvara på {host}. Det tar några minuter; panelen startar om när det är klart.",
+      "tv_learn": "Tryck AV/PÅ på TV:ns fjärrkontroll nu, riktad mot {device} (5 sekunder) …",
+      "tv_test": "Stänger av TV:n och startar den igen om tio sekunder …",
+      "nova_install": "Installerar THEtv på {name}. Om TV:n frågar \"Tillåt USB-felsökning?\", välj \"Tillåt alltid\" och tryck OK med fjärrkontrollen. Det tar ungefär en minut."
     }
   },
   "options": {
@@ -119,7 +305,7 @@
         },
         "data_description": {
           "modules": "Belysning använder Närvaro; Hushåll använder Ute och Närvaro.",
-          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
+          "companions": "Meteorologisk institutt (Met.no) och, på Home Assistant OS, apparna ESPHome Device Builder och Music Assistant. Var och en läggs till en gång om den saknas; det du tar bort senare läggs inte tillbaka."
         }
       },
       "ws_slots": {
@@ -483,6 +669,17 @@
     "companions_manual": {
       "title": "Lägg till ESPHome- och Music Assistant-apparna själv",
       "description": "THEopenHome kan bara installera appar på Home Assistant OS. Installera {apps} själv (till exempel i Docker, se respektive projekts dokumentation) och lägg sedan till Music Assistant-integrationen under Inställningar > Enheter och tjänster."
+    },
+    "panels_restart": {
+      "title": "Starta om för att flytta väggpanelerna till THEopenHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Starta om Home Assistant",
+            "description": "Väggpanelerna och THEtv ingår nu i THEopenHome. Efter en omstart finns de under THEopenHome, med sina rum, namn och inställningar, och THEhomeDisplay är borta. Panelerna fungerar som vanligt fram till dess. Vill du starta om Home Assistant nu?"
+          }
+        }
+      }
     }
   },
   "entity": {
@@ -492,6 +689,24 @@
       },
       "wake_word": {
         "name": "Väckningsord"
+      },
+      "cpu_temperature": {
+        "name": "CPU-temperatur"
+      },
+      "booted": {
+        "name": "Startad"
+      },
+      "ip_address": {
+        "name": "IP-adress"
+      },
+      "thread": {
+        "name": "Thread Border Router",
+        "state": {
+          "running": "Igång",
+          "starting": "Startar",
+          "no_radio": "Ingen Thread-radio",
+          "no_firmware": "nRF52840 utan OpenThread-firmware"
+        }
       }
     },
     "button": {
@@ -500,11 +715,80 @@
       },
       "suggestion_dismiss": {
         "name": "Förslag: Inte nu"
+      },
+      "restart": {
+        "name": "Starta om"
+      },
+      "shutdown": {
+        "name": "Stäng av"
+      },
+      "reload": {
+        "name": "Ladda om skärmen"
+      },
+      "tv_power_on": {
+        "name": "Slå på"
+      },
+      "tv_power_off": {
+        "name": "Stäng av"
+      },
+      "tv_restore_home": {
+        "name": "Återställ TV:n (ta bort THEtv)"
       }
     },
     "stt": {
       "speech_to_text": {
         "name": "Tal till text med röstigenkänning"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Ansluten"
+      },
+      "tv_screen": {
+        "name": "Skärm"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Ljusstyrka"
+      }
+    },
+    "select": {
+      "orientation": {
+        "name": "Skärmläge",
+        "state": {
+          "portrait": "Stående",
+          "landscape": "Liggande"
+        }
+      },
+      "room": {
+        "name": "Rum"
+      },
+      "layout": {
+        "name": "Layout",
+        "state": {
+          "standard": "Standard",
+          "entre": "Entré",
+          "sovrum": "Sovrum"
+        }
+      }
+    },
+    "switch": {
+      "screen": {
+        "name": "Skärm"
+      },
+      "bt_proxy": {
+        "name": "Bluetooth-proxy"
+      }
+    },
+    "update": {
+      "agent": {
+        "name": "Panelagent"
+      }
+    },
+    "text": {
+      "bt_proxy_name": {
+        "name": "Namn på Bluetooth-proxy"
       }
     }
   },
@@ -566,6 +850,10 @@
     "new_owner": {
       "name": "Ny ägare",
       "description": "Glöm alla röster, allas roller och det huset har lärt sig, och börja lära om från och med nu. Används av väggskärmarnas ägarbyte."
+    },
+    "new_house_code": {
+      "name": "Ny huskod",
+      "description": "Gör en ny engångskod för panelerna, om huskoden är glömd eller engångskoden borttappad. Koden visas här, en gång. Den låser upp Admin, och sedan ber panelen om en egen kod."
     }
   }
 }

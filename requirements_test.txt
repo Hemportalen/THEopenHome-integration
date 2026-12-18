@@ -2,3 +2,7 @@ pytest-homeassistant-custom-component==0.13.316
 # The versions Home Assistant's conversation component asks for (see its manifest.json).
 hassil==3.5.0
 home-assistant-intents==2026.1.28
+# The wall panels and THEtv (see the manifest's requirements; infrared-protocols comes with Home Assistant's infrared).
+asyncssh==2.23.1
+adb-shell[async]==0.4.4
+infrared-protocols==5.8.1

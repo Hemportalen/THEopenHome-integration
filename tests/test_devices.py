@@ -175,7 +175,10 @@ async def test_add_by_hand_with_nothing_found(hass: HomeAssistant) -> None:
     """Nothing found on the network: a weather station can still be added."""
     await _house(hass)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["step_id"] == "weather"
+    assert result["step_id"] == "add"
+    options = result["data_schema"].schema["kind"].config["options"]
+    # A weather station, and a wall panel or THEtv by its address.
+    assert [o["value"] for o in options] == ["weather_station", "panel", "tv"]
 
 
 async def test_settings_move_from_the_house_entry(hass: HomeAssistant) -> None:

@@ -16,6 +16,7 @@ from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from . import speakers, voice_id
 from .const import DOMAIN, ISSUE_ENROLL, ISSUE_PREFER_LOCAL, ISSUE_RESTART
+from .panels.migrate import ISSUE_RESTART as ISSUE_PANELS_RESTART
 
 _LOGGER = logging.getLogger(__name__)
 ENOUGH = 8  # phrases needed for a first voice profile
@@ -129,7 +130,7 @@ async def async_create_fix_flow(
     hass: HomeAssistant, issue_id: str, data: dict[str, Any] | None
 ) -> RepairsFlow:
     """Create a fix flow for a THEopenHome issue."""
-    if issue_id == ISSUE_RESTART:
+    if issue_id in (ISSUE_RESTART, ISSUE_PANELS_RESTART):
         return RestartRepairFlow()
     if issue_id.startswith(ISSUE_ENROLL) and data and data.get("person"):
         return EnrollRepairFlow(str(data["person"]))

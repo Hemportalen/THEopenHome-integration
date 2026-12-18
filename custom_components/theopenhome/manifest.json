@@ -5,6 +5,8 @@
     "assist_pipeline",
     "esphome",
     "hassio",
+    "mqtt",
+    "person",
     "recorder",
     "stt"
   ],
@@ -14,14 +16,45 @@
   "config_flow": true,
   "dependencies": [
     "conversation",
-    "repairs"
+    "http",
+    "repairs",
+    "websocket_api"
+  ],
+  "dhcp": [
+    {
+      "hostname": "*panel*",
+      "macaddress": "2CCF67*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "D83ADD*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "88A29E*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "DCA632*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "E45F01*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "28CDC1*"
+    }
   ],
   "documentation": "https://github.com/Hemportalen/THEopenHome-integration",
   "integration_type": "hub",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Hemportalen/THEopenHome-integration/issues",
-  "requirements": [],
-  "version": "0.12.0",
+  "requirements": [
+    "adb-shell[async]==0.4.4",
+    "asyncssh==2.23.1"
+  ],
+  "version": "0.13.0",
   "zeroconf": [
     {
       "type": "_esphomelib._tcp.local.",
@@ -46,6 +79,8 @@
       "properties": {
         "project_name": "everything smart technology.everything presence pro"
       }
-    }
+    },
+    "_thetv._tcp.local.",
+    "_androidtvremote2._tcp.local."
   ]
 }

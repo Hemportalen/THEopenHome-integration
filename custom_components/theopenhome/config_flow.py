@@ -95,6 +95,10 @@ from .devices import (
     registry_devices,
     remember,
 )
+from .panels import group as panel_group
+from .panels.config_flow import PanelFlowMixin
+from .panels.const import KIND_PANEL, KIND_TV, PANEL_KINDS
+from .panels.migrate import migrate_flow_args
 from .wallswitch import (
     DEFAULT_STEP,
     HELD_NONE,
@@ -113,8 +117,8 @@ from .wallswitch import (
 # Labels built at run time (menu entries name real modules, so they cannot
 # come from strings.json).
 MENU_TEXT = {
-    "en": {"save": "Save and close", "not_set": "not set up", "gone": "not found", "weather": "Weather station", "other": "Other brand"},
-    "sv": {"save": "Spara och stäng", "not_set": "inte inställd", "gone": "hittas inte", "weather": "Väderstation", "other": "Annat märke"},
+    "en": {"save": "Save and close", "not_set": "not set up", "gone": "not found", "weather": "Weather station", "other": "Other brand", "panel": "Wall panel (THEhomePanel)"},
+    "sv": {"save": "Spara och stäng", "not_set": "inte inställd", "gone": "hittas inte", "weather": "Väderstation", "other": "Annat märke", "panel": "Väggpanel (THEhomePanel)"},
 }
 
 
@@ -142,16 +146,18 @@ def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
+class TheOpenHomeConfigFlow(PanelFlowMixin, ConfigFlow, domain=DOMAIN):
     """Set up the house, or add THEopenHome devices.
 
     Devices of one type found on the network share one card: the first
-    discovery shows it, later ones join it (see devices.py).
+    discovery shows it, later ones join it (see devices.py). The steps for
+    wall panels and THEtv are in panels/config_flow.py and panels/tv_flow.py.
     """
 
     VERSION = 1
 
     def __init__(self) -> None:
+        self._panel_init()
         self._dtype: DeviceType | None = None
         self._chosen: list[str] = []
         self._index = 0
@@ -178,16 +184,22 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
         kinds = [k for k, dtype in DEVICE_TYPES.items() if self._candidates(dtype)]
         if not any(e.unique_id == WEATHER_UNIQUE_ID for e in self._async_current_entries(include_ignore=False)):
             kinds.append(KIND_WEATHER)
-        if not kinds:
-            return self.async_abort(reason="no_devices_found")
-        if len(kinds) == 1 or user_input is not None:
-            kind = user_input["kind"] if user_input else kinds[0]
+        # A wall panel (installed over SSH) or a THEtv (by its address), always.
+        kinds += [KIND_PANEL, KIND_TV]
+        if user_input is not None:
+            kind = user_input["kind"]
             if kind == KIND_WEATHER:
                 return await self.async_step_weather()
+            if kind == KIND_PANEL:
+                return await self.async_step_panel()
+            if kind == KIND_TV:
+                return await self.async_step_tv()
             self._dtype = DEVICE_TYPES[kind]
             return await self.async_step_found()
         labels = {k: DEVICE_TYPES[k].label for k in kinds if k in DEVICE_TYPES}
         labels[KIND_WEATHER] = _text(self.hass, "weather")
+        labels[KIND_PANEL] = _text(self.hass, "panel")
+        labels[KIND_TV] = "THEtv"
         return self.async_show_form(
             step_id="add",
             data_schema=vol.Schema(
@@ -288,7 +300,9 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
     # -- Found on the network ------------------------------------------------
 
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
-        """An ESPHome device announced itself; is it one of ours?"""
+        """An ESPHome device announced itself; is it one of ours? Or a THEtv, or a TV that may get it."""
+        if discovery_info.type != "_esphomelib._tcp.local.":
+            return await self._tv_zeroconf(discovery_info)
         props = discovery_info.properties
         dtype = device_type_for_project(str(props.get("project_name", "")))
         mac = mac_from_txt(props.get("mac"))
@@ -315,6 +329,8 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_integration_discovery(self, discovery_info: dict[str, Any]) -> ConfigFlowResult:
         """Started by THEopenHome itself when found devices are left after a flow."""
+        if panel_group.CONF_GROUP in discovery_info:
+            return await self._panel_rediscovery(discovery_info)
         dtype = DEVICE_TYPES.get(discovery_info.get(CONF_KIND, ""))
         if dtype is None:
             return self.async_abort(reason="not_supported")
@@ -440,8 +456,12 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
     # -- Reconfigure ---------------------------------------------------------
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The house: its modules. A device: its name and room."""
+        """The house: its modules. A device: its name and room. A panel: install it again. A TV: its power button."""
         entry = self._get_reconfigure_entry()
+        if entry_kind(entry) == KIND_PANEL:
+            return await self.async_step_panel_reconfigure(user_input)
+        if entry_kind(entry) == KIND_TV:
+            return await self._tv_reconfigure(entry)
         if entry_kind(entry) == KIND_HOUSE:
             if user_input is not None:
                 return self.async_update_reload_and_abort(entry, options={**entry.options, **_clean(user_input)})
@@ -507,11 +527,23 @@ class TheOpenHomeConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"name": entry.title},
         )
 
+    async def async_step_migrate(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """A panel or TV from THEhomeDisplay (see panels/migrate.py)."""
+        await self.async_set_unique_id(data["unique_id"], raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(**migrate_flow_args(data))
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Return the options flow."""
         return TheOpenHomeOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """A panel's settings are on the panel; a TV's power button is under Reconfigure."""
+        return entry_kind(config_entry) not in PANEL_KINDS
 
 
 SOURCE_ADD_DEVICE = "add_device"
