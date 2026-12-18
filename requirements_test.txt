@@ -6,3 +6,5 @@ home-assistant-intents==2026.1.28
 asyncssh==2.23.1
 adb-shell[async]==0.4.4
 infrared-protocols==5.8.1
+# THEaiBrain itself, for the test of the whole way with a cloud agent (tests/test_brain_chain.py).
+theaibrain @ git+https://github.com/Hemportalen/THEsmartHome-apps@main#subdirectory=theaibrain/brain

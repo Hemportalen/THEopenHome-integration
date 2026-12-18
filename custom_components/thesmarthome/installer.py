@@ -7,6 +7,8 @@ Rules (the same as the THEsmartHome Setup app):
 - Folders and files owned by THEsmartHome (named "thesmarthome") are kept up to date.
 - Nothing else is overwritten. Other files are only added if they are missing.
 - configuration.yaml is only changed to add the two include lines, after a backup.
+- configuration.yaml wins: a setting it already has (such as http: ip_ban_enabled) is left out of
+  the installed package, since Home Assistant refuses a whole package that repeats one.
 - secrets.yaml only gets the keys that are missing, with placeholder values.
 """
 
@@ -88,23 +90,121 @@ def _files(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.is_file())
 
 
-def _sync_owned(src: Path, dst: Path, rel: str, result: SyncResult) -> None:
-    """Add or overwrite one owned file."""
-    if not dst.exists():
-        _copy(src, dst)
-        result.added.append(rel)
-    elif not _same(src, dst):
-        _copy(src, dst)
-        result.updated.append(rel)
+def _sync_owned(src: Path, dst: Path, rel: str, result: SyncResult, text: str | None = None) -> None:
+    """Add or overwrite one owned file (with text in place of src's content, if given)."""
+    if text is not None and text == src.read_text(encoding="utf-8"):
+        text = None
+    if text is None:
+        if not dst.exists():
+            _copy(src, dst)
+            result.added.append(rel)
+        elif not _same(src, dst):
+            _copy(src, dst)
+            result.updated.append(rel)
+        return
+    if dst.exists() and dst.read_text(encoding="utf-8") == text:
+        return
+    added = not dst.exists()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.thesmarthome-tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, dst)
+    (result.added if added else result.updated).append(rel)
 
 
-def _sync_dir(payload: Path, config: Path, rel_dir: Path, result: SyncResult) -> None:
+def _sync_dir(
+    payload: Path, config: Path, rel_dir: Path, result: SyncResult, taken: dict[str, set[str]] | None = None
+) -> None:
     src_root = payload / rel_dir
     if not src_root.is_dir():
         return
     for src in _files(src_root):
         rel = src.relative_to(payload)
-        _sync_owned(src, config / rel, rel.as_posix(), result)
+        text = None
+        if taken and src.suffix == ".yaml":
+            text = _without_taken(src.read_text(encoding="utf-8"), taken)
+        _sync_owned(src, config / rel, rel.as_posix(), result, text)
+
+
+# Top-level keys that hold a list or a single value, not settings by name: never trimmed.
+_NOT_SETTINGS = ("automation", "script", "scene", "template", "sensor", "binary_sensor", "homeassistant")
+
+
+def _taken(config: Path) -> dict[str, set[str]]:
+    """The settings configuration.yaml sets itself, by top-level key: {"http": {"ip_ban_enabled"}}."""
+    conf = config / "configuration.yaml"
+    if not conf.exists():
+        return {}
+    taken: dict[str, set[str]] = {}
+    parent = None
+    child_indent = None
+    for line in conf.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line[0].isspace():
+            match = re.match(r"^([A-Za-z0-9_]+):\s*(#.*)?$", line)
+            parent = match.group(1) if match and match.group(1) not in _NOT_SETTINGS else None
+            child_indent = None
+            continue
+        if parent is None:
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if child_indent is None:
+            child_indent = indent
+        if indent == child_indent:
+            match = re.match(r"^\s+([A-Za-z0-9_]+):", line)
+            if match:
+                taken.setdefault(parent, set()).add(match.group(1))
+    return taken
+
+
+def _without_taken(text: str, taken: dict[str, set[str]]) -> str:
+    """Leave out of a package the settings configuration.yaml already has.
+
+    A parent left with nothing under it is left out too, so Home Assistant does not get an empty one.
+    """
+    lines = text.splitlines(keepends=True)
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        match = re.match(r"^([A-Za-z0-9_]+):\s*(#.*)?$", line.rstrip("\n"))
+        if not match or match.group(1) not in taken:
+            out.append(line)
+            i += 1
+            continue
+        names = taken[match.group(1)]
+        block = [line]
+        j = i + 1
+        while j < len(lines) and (not lines[j].strip() or lines[j][0].isspace()):
+            block.append(lines[j])
+            j += 1
+        kept: list[str] = [block[0]]
+        skip_indent = None
+        child_indent = None
+        for row in block[1:]:
+            if row.strip() and not row.lstrip().startswith("#"):
+                indent = len(row) - len(row.lstrip(" "))
+                if child_indent is None:
+                    child_indent = indent
+                if skip_indent is not None and indent > skip_indent:
+                    continue
+                skip_indent = None
+                name = re.match(r"^\s+([A-Za-z0-9_]+):", row)
+                if indent == child_indent and name and name.group(1) in names:
+                    skip_indent = indent
+                    kept.append(f"{' ' * indent}# {name.group(1)}: set in configuration.yaml\n")
+                    continue
+            elif skip_indent is not None and row.strip():
+                continue  # a comment inside the left-out setting
+            kept.append(row)
+        if any(r.strip() and not r.lstrip().startswith("#") for r in kept[1:]):
+            out.extend(kept)
+        else:
+            out.append(f"# {match.group(1)}: set in configuration.yaml\n")
+            out.extend(r for r in kept[1:] if not r.strip())
+        i = j
+    return "".join(out)
 
 
 def _remove_module(config: Path, module: str, result: SyncResult) -> None:
@@ -321,9 +421,10 @@ def sync(
     readme = payload / PACKAGES / "README.md"
     if readme.exists():
         _sync_owned(readme, config / PACKAGES / "README.md", (PACKAGES / "README.md").as_posix(), result)
+    taken = _taken(config)
     for module in all_modules:
         if module in selected:
-            _sync_dir(payload, config, PACKAGES / module, result)
+            _sync_dir(payload, config, PACKAGES / module, result, taken)
         else:
             _remove_module(config, module, result)
 

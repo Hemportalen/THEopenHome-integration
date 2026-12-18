@@ -33,3 +33,25 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements_test.txt
       - run: pytest -q tests
+
+  # A real Home Assistant with THEsmartHome and every module, started twice; errors in its log fail the run.
+  home-assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: ffmpeg, which Home Assistant OS has
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Home Assistant (the version the tests use) in a virtual environment
+        run: |
+          python -m venv /tmp/ha
+          /tmp/ha/bin/pip install -r requirements_test.txt
+      - run: /tmp/ha/bin/python scripts/smoke_ha.py --keep /tmp/smoke
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-assistant-logs
+          path: /tmp/smoke/*.log

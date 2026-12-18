@@ -524,7 +524,8 @@
       "speaker_missing": "Choose a speaker.",
       "cannot_connect": "Could not reach the brain at that address. Is it running on the Mac?",
       "invalid_token": "The brain did not accept the token.",
-      "wake_word_choose": "Choose both a person and a Satellite1."
+      "wake_word_choose": "Choose both a person and a Satellite1.",
+      "own_agent": "That is THEsmartHome itself. Choose the AI agent it should pass questions on to."
     },
     "progress": {
       "wake_word": "Answer the Satellite1. It asks for Hej huset, and then for a few words that are not it."

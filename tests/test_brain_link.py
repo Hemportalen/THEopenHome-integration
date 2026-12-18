@@ -629,3 +629,19 @@ async def test_the_brain_writes_by_default(hass: HomeAssistant, aioclient_mock: 
     house = next(call for call in aioclient_mock.mock_calls if str(call[1]).endswith("/house"))
     assert house[2]["ai"] == "brain"
     assert not any(str(call[1]).endswith("/answer") for call in aioclient_mock.mock_calls)
+
+
+async def test_thesmarthome_is_not_its_own_assistant(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    brain(aioclient_mock)
+    entry = await _setup(hass)
+    own = er.async_get(hass).async_get_entity_id("conversation", DOMAIN, f"{entry.entry_id}-assistant")
+    assert own
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "assistant"})
+    result = await flow.async_configure(
+        result["flow_id"], {"agent": own, "agent_no_control": own, "suggestions": True, "speak_suggestions": False, "quiet_start": 23, "quiet_end": 6}
+    )
+    assert result["errors"] == {"agent": "own_agent", "agent_no_control": "own_agent"}
