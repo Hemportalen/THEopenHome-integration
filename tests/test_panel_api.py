@@ -130,3 +130,53 @@ async def test_person_role_follows_the_voice(hass: HomeAssistant) -> None:
     assert people["person.lisa"] == {"child": True, "age": 9, "roles": ["bedtime"], "instructions": "", "control": False}
     assert people["person.mans"]["instructions"] == "Kort och tydligt"
     assert api.person_role("lisa")["age"] == 9
+
+
+async def test_wallswitch_and_its_modules_from_a_panel(hass: HomeAssistant) -> None:
+    from .test_wallswitch import FakeController, _controller_entry, _setup
+
+    controller = FakeController(hass)
+    controller.set_module(1, "THEsmartKnob")
+    controller.set_module(2, "THEtoggleSwitches")
+    await _setup(hass, {controller.device.id: {}})
+    hall = ar.async_get(hass).async_create("Hall")
+    entry = _controller_entry(hass)
+    hass.states.async_set("light.hall", "on", {"friendly_name": "Hall tak"})
+    hass.states.async_set("media_player.hall", "idle", {"friendly_name": "Hall högtalare"})
+    hass.states.async_set("input_select.huslage", "Hemma", {"friendly_name": "Husläge", "options": ["Hemma", "Borta"]})
+    api = _api(hass)
+
+    got = api.wallswitch(entry.entry_id)
+    assert got["online"]
+    assert [(m["slot"], m["type"], m["present"]) for m in got["modules"]] == [(1, "knob", True), (2, "toggle", True)]
+    assert [w["entry_id"] for w in api.wallswitches()] == [entry.entry_id]
+    lights = api.entities(["light", "bogus"])
+    assert [e["entity_id"] for e in lights] == ["light.hall"]
+    assert api.entities(["input_select"])[0]["options"] == ["Hemma", "Borta"]
+
+    await api.save_wallswitch(entry.entry_id, {
+        "name": "Brytare hall", "area": hall.id,
+        "modules": {
+            "1": {"type": "knob", "name": "", "category": "volume", "entity": "media_player.hall",
+                  "held_category": "light", "held_entity": "switch.not_a_light", "step": "fine", "invert": True},
+            "2": {"type": "toggle", "name": "Hall", "area": hall.id, "toggles": [
+                {"name": "Tak", "category": "light", "mode": "flip", "entity": "light.hall", "brightness": 80},
+                {"name": "Läge", "category": "house_mode", "entity": "input_select.huslage", "option_l1": "Hemma", "option_l2": "Borta"},
+            ]},
+        },
+    })
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry.title == "Brytare hall"
+    slots = entry.options["slots"]
+    # No name: the same default as Configure. A target that does not fit the category is left out.
+    assert slots["1"] == {"type": "knob", "name": "THEsmartKnob 0x36", "area": None, "category": "volume", "held_category": "light",
+                          "step": "fine", "invert": True, "entity": "media_player.hall"}
+    assert slots["2"]["toggles"][0] == {"name": "Tak", "category": "light", "mode": "flip", "entity": "light.hall", "brightness": 80.0}
+    assert slots["2"]["toggles"][1]["option_l2"] == "Borta"
+    assert api.wallswitch(entry.entry_id)["modules"][0]["settings"]["step"] == "fine"
+
+    with pytest_raises("bad_module"):
+        await api.save_wallswitch(entry.entry_id, {"modules": {"9": {"type": "knob"}}})
+    with pytest_raises("not_found"):
+        api.wallswitch("nope")
