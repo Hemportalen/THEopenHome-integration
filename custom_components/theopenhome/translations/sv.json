@@ -304,6 +304,7 @@
       "no_wallswitch": "THEwallSwitch är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
       "no_modules": "Styrenheten har inte hittat några moduler. Kontrollera kablarna och att varje modul har en egen DIP-adress.",
       "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
+      "presence_on_panel": "Ställ in Everything Presence Pro på en väggpanel under Admin › Enheter. Där ritar du rummet och zonerna och ställer in resten med fingret.",
       "nothing_changed": "Inget ändrades.",
       "brain_offline": "Hjärnan på Mac Studio svarar inte, så inget glömdes.",
       "wake_word_needs_brain": "Inspelning av Hej huset kräver hjärnan på Mac Studio och Känn igen vem som pratar. Slå på dem under Assistent.",

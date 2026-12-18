@@ -304,6 +304,7 @@
       "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
       "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome.",
+      "presence_on_panel": "Set up the Everything Presence Pro on a wall panel, under Admin › Devices: draw the room, its zones and the rest by touch there.",
       "nothing_changed": "Nothing was changed.",
       "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten.",
       "wake_word_needs_brain": "Recording Hej huset needs the brain on the Mac Studio and Recognise who is speaking. Turn them on under Assistant.",

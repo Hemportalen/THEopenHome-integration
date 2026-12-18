@@ -9,7 +9,9 @@ here changes the same things as the cards and Configure under Settings › Devic
 - a Satellite1's settings: name, room, voice (wake word, sensitivity, assistant, wake
   sound), where the answers are spoken, and the role used when the voice is not known;
 - a person's role, which follows them wherever their voice is recognised;
-- a new THEwallSwitch, added like a Satellite1, and what each of its modules does.
+- a new THEwallSwitch, added like a Satellite1, and what each of its modules does;
+- a new Everything Presence Pro, added the same way, and its settings: the room drawn
+  around it, its zones, how long presence lasts, range, sensitivity, LED and relay.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 
-from . import roles, satellite1, speakers, wallswitch
+from . import presence, roles, satellite1, speakers, wallswitch
 from .const import (
     CONF_AREA,
     CONF_KIND,
@@ -27,9 +29,11 @@ from .const import (
     CONF_NAME,
     CONF_PEOPLE,
     CONF_REPLY,
+    CONF_ROOM,
     CONF_SLOTS,
     CONF_SPEAKER,
     DOMAIN,
+    KIND_PRESENCE,
     KIND_SATELLITE1,
     KIND_WALLSWITCH,
     REPLIES,
@@ -49,7 +53,7 @@ from .devices import (
 from .get_to_know import person_for
 
 DATA_PANEL_API = "panel_api"
-PANEL_KINDS = (KIND_SATELLITE1, KIND_WALLSWITCH)
+PANEL_KINDS = (KIND_SATELLITE1, KIND_WALLSWITCH, KIND_PRESENCE)
 SOURCE_ADD_DEVICE = "add_device"  # config_flow.SOURCE_ADD_DEVICE
 VOICE = (
     satellite1.SETTING_WAKE_WORD,
@@ -277,6 +281,50 @@ class PanelApi:
                 data[CONF_NAME] = title = name
             data[CONF_AREA] = area
         self.hass.config_entries.async_update_entry(entry, title=title, data=data, options=options)
+
+    # -- An Everything Presence Pro ----------------------------------------------------------
+
+    @callback
+    def presences(self) -> list[dict[str, Any]]:
+        return self.satellites(KIND_PRESENCE)
+
+    @callback
+    def presence(self, entry_id: str) -> dict[str, Any]:
+        """Name, room, the room drawn around the sensor, its zones and settings, and the
+        entities the panel watches for the live view."""
+        entry = self._entry(entry_id, KIND_PRESENCE)
+        me = next(s for s in self.presences() if s["entry_id"] == entry_id)
+        got = presence.read(self.hass, entry.data[CONF_MAC])
+        return {"name": me["name"], "area": me["area"], "room": entry.options.get(CONF_ROOM) or [], **got}
+
+    async def save_presence(self, entry_id: str, patch: dict[str, Any]) -> None:
+        """Change what the patch has: name, area, room (the drawing), zones {key: corners},
+        settings {key: value}."""
+        entry = self._entry(entry_id, KIND_PRESENCE)
+        mac = entry.data[CONF_MAC]
+        zones = {k: v for k, v in (patch.get("zones") or {}).items() if k in presence.ZONES}
+        await presence.async_apply(self.hass, mac, dict(patch.get("settings") or {}), zones)
+        options = dict(entry.options)
+        if "room" in patch:
+            options[CONF_ROOM] = presence.clean_polygon(patch["room"])
+        data = dict(entry.data)
+        title = entry.title
+        if "name" in patch or "area" in patch:
+            name = str(patch.get("name") or "").strip()[:60] or None
+            area = patch.get("area") if "area" in patch else data.get(CONF_AREA)
+            async_apply_name_and_area(self.hass, mac, name, area)
+            if name:
+                data[CONF_NAME] = title = name
+            data[CONF_AREA] = area
+        self.hass.config_entries.async_update_entry(entry, title=title, data=data, options=options)
+
+    async def calibrate_co2(self, entry_id: str) -> None:
+        """Press the CO2 module's Calibrate (the sensor takes the air around it as 420 ppm)."""
+        entry = self._entry(entry_id, KIND_PRESENCE)
+        button = presence.find_entities(self.hass, entry.data[CONF_MAC])["button"].get("calibrate_co2")
+        if button is None:
+            raise PanelApiError("no_co2")
+        await presence.press(self.hass, button)
 
     # -- A person's role (by voice) ---------------------------------------------------------
 

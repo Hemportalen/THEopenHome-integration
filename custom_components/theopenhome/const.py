@@ -14,6 +14,7 @@ CONF_KIND = "kind"
 KIND_HOUSE = "house"
 KIND_WALLSWITCH = "wallswitch"
 KIND_SATELLITE1 = "satellite1"
+KIND_PRESENCE = "presence_pro"  # Everything Presence Pro
 KIND_WEATHER = "weather_station"
 WEATHER_UNIQUE_ID = "weather_station"
 HOUSE_UNIQUE_ID = "house"
@@ -24,6 +25,8 @@ CONF_PORT = "port"
 CONF_NAME = "name"
 CONF_AREA = "area"
 CONF_SLOTS = "slots"
+# The room drawn around an Everything Presence Pro on a panel: [[x, y], ...] in mm.
+CONF_ROOM = "room"
 # The name and room from the flow still have to be given to the device.
 CONF_APPLY = "apply"
 
