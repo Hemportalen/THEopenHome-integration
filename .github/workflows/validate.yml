@@ -43,6 +43,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: ffmpeg, which Home Assistant OS has
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
       - name: Home Assistant (the version the tests use) in a virtual environment
         run: |
           python -m venv /tmp/ha
