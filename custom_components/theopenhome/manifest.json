@@ -21,7 +21,7 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Hemportalen/THEopenHome-integration/issues",
   "requirements": [],
-  "version": "0.11.0",
+  "version": "0.12.0",
   "zeroconf": [
     {
       "type": "_esphomelib._tcp.local.",
@@ -33,6 +33,18 @@
       "type": "_esphomelib._tcp.local.",
       "properties": {
         "project_name": "futureproofhomes.satellite1"
+      }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "everythingsmarttechnology.everything presence pro"
+      }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "everything smart technology.everything presence pro"
       }
     }
   ]

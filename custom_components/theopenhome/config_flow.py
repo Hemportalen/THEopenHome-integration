@@ -64,6 +64,7 @@ from .const import (
     DOMAIN,
     HOUSE_UNIQUE_ID,
     KIND_HOUSE,
+    KIND_PRESENCE,
     KIND_SATELLITE1,
     KIND_WALLSWITCH,
     KIND_WEATHER,
@@ -644,6 +645,9 @@ class TheOpenHomeOptionsFlow(OptionsFlow):
             return await self.async_step_wallswitch()
         if kind == KIND_WEATHER:
             return await self.async_step_weather_values()
+        if kind == KIND_PRESENCE:
+            # Drawn by touch: the room, the zones, and the rest, on a wall panel.
+            return self.async_abort(reason="presence_on_panel")
         if kind == KIND_SATELLITE1:
             options = ["role", "reply", "satellite1"]
         else:

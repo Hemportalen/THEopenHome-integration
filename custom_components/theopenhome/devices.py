@@ -1,6 +1,6 @@
 """THEopenHome devices: one config entry per device, found on the network in groups.
 
-Every THEopenHome device (THEwallSwitch, Satellite1) is its own
+Every THEopenHome device (THEwallSwitch, Satellite1, Everything Presence Pro) is its own
 config entry next to the house entry, so it gets its own row under
 Settings > Devices & services > THEopenHome, with Reconfigure, just like the
 wall panels and the TVs.
@@ -58,6 +58,16 @@ DEVICE_TYPES: dict[str, DeviceType] = {
         projects=("futureproofhomes.satellite1",),
         manufacturer="FutureProofHomes",
         models=("Satellite1",),
+    ),
+    "presence_pro": DeviceType(
+        kind="presence_pro",
+        label="Everything Presence Pro",
+        projects=(
+            "everythingsmarttechnology.everything presence pro",
+            "everything smart technology.everything presence pro",
+        ),
+        manufacturer="EverythingSmartTechnology",
+        models=("Everything Presence Pro",),
     ),
 }
 
@@ -127,12 +137,17 @@ def mac_from_txt(value: str | None) -> str | None:
     return format_mac(":".join(raw[i : i + 2] for i in range(0, 12, 2)))
 
 
+def _plain(text: str | None) -> str:
+    """ESPHome takes the manufacturer from the project name, with or without spaces."""
+    return (text or "").replace(" ", "").lower()
+
+
 @callback
 def registry_devices(hass: HomeAssistant, dtype: DeviceType) -> dict[str, dr.DeviceEntry]:
     """Devices of this type already in Home Assistant (added through ESPHome): {mac: device}."""
     found: dict[str, dr.DeviceEntry] = {}
     for device in dr.async_get(hass).devices.values():
-        if device.manufacturer != dtype.manufacturer or device.model not in dtype.models:
+        if _plain(device.manufacturer) != _plain(dtype.manufacturer) or device.model not in dtype.models:
             continue
         for conn_type, value in device.connections:
             if conn_type == CONNECTION_NETWORK_MAC:
