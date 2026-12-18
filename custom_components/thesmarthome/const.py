@@ -49,6 +49,11 @@ CONF_SUGGESTIONS = "suggestions"
 CONF_SPEAK_SUGGESTIONS = "speak_suggestions"
 CONF_QUIET_START = "quiet_start"
 CONF_QUIET_END = "quiet_end"
+# Who writes the suggestions. The voices and the wake word stay in THEaiBrain either way.
+CONF_SUGGEST_AI = "suggest_ai"
+AI_BRAIN = "brain"  # THEaiBrain itself: Ollama on its computer (or the app's own choice)
+AI_HOME_ASSISTANT = "home_assistant"  # Home Assistant's AI task, such as a cloud agent
+CONF_AI_TASK = "ai_task"  # which AI task entity (empty: the one preferred in Home Assistant)
 BRAIN_OPTIONS = (
     CONF_BRAIN_URL,
     CONF_BRAIN_TOKEN,
@@ -56,6 +61,8 @@ BRAIN_OPTIONS = (
     CONF_SPEAK_SUGGESTIONS,
     CONF_QUIET_START,
     CONF_QUIET_END,
+    CONF_SUGGEST_AI,
+    CONF_AI_TASK,
     "voice_id",
 )
 SERVICE_ANSWER = "suggestion_answer"

@@ -8,7 +8,7 @@ The [THEsmartHome Setup app](../../../README.md#install) keeps this folder up to
 
 | Package | Contents |
 |---|---|
-| [core](core/) | HTTP, trusted networks for the panels, recorder, logger |
+| [core](core/) | HTTP, trusted networks for the panels, recorder |
 | [presence](presence/) | Everything Presence One per room (someone is there, never who) |
 | [lighting](lighting/) | Scenes and evening mode per room |
 | [climate](climate/) | Floor heating, ventilation |

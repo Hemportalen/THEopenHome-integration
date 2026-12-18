@@ -160,6 +160,7 @@ async def test_brain_in_the_options(hass: HomeAssistant, aioclient_mock: Aiohttp
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["brain_url"] == URL
     assert entry.options["quiet_start"] == 22
+    assert entry.options["suggest_ai"] == "brain"  # the brain writes unless a cloud agent is chosen
     await hass.async_block_till_done()
     assert hass.data[DOMAIN][entry.entry_id].get("brain") is not None  # reloaded with the brain
 
@@ -586,3 +587,45 @@ async def test_the_brain_in_use_moved(hass: HomeAssistant, aioclient_mock: Aioht
     await hass.async_block_till_done()
     assert result["reason"] == "already_configured"
     assert entry.options["brain_url"] == PC_URL and entry.options["brain_token"] == "hemligt"
+
+
+async def test_home_assistant_writes_the_suggestion(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """With a cloud agent the brain asks, Home Assistant's AI task writes, and the brain checks the answer."""
+    from homeassistant.core import SupportsResponse
+
+    question = {"id": "q1", "system": "Du är hjärnan.", "user": "Vad ska föreslås?", "structure": {"text": {"selector": {"text": {}}}}}
+    asked: list[dict] = []
+
+    async def generate(call: ServiceCall) -> dict:
+        asked.append(dict(call.data))
+        return {"conversation_id": "x", "data": {"suggest": True, "text": "Släcka köket?", "entity_id": "light.kok"}}
+
+    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
+    aioclient_mock.get(f"{URL}/suggestion", json={"suggestion": None, "question": question})
+    aioclient_mock.post(f"{URL}/answer", json={"suggestion": SUGGESTION})
+    brain(aioclient_mock, None)
+    entry = await _setup(hass, {**OPTIONS, "suggest_ai": "home_assistant", "ai_task": "ai_task.moln"})
+    await hass.async_block_till_done()
+
+    house = next(call for call in aioclient_mock.mock_calls if str(call[1]).endswith("/house"))
+    assert house[2]["ai"] == "home_assistant"
+    assert asked and asked[0]["entity_id"] == "ai_task.moln"
+    assert asked[0]["instructions"] == "Du är hjärnan.\n\nVad ska föreslås?"
+    assert asked[0]["structure"] == question["structure"]
+    answer = next(call for call in aioclient_mock.mock_calls if str(call[1]).endswith("/answer"))
+    assert answer[2] == {"id": "q1", "answer": {"suggest": True, "text": "Släcka köket?", "entity_id": ["light.kok"]}}
+    # the brain's checked answer is shown right away
+    await hass.data[DOMAIN][entry.entry_id]["brain"]._answer_question(question)
+    await hass.async_block_till_done()
+    assert _sensor(hass).state == SUGGESTION["text"]
+
+
+async def test_the_brain_writes_by_default(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """A question is left alone unless Home Assistant was chosen to write."""
+    aioclient_mock.get(f"{URL}/suggestion", json={"suggestion": None, "question": {"id": "q1", "system": "s", "user": "u", "structure": {}}})
+    brain(aioclient_mock, None)
+    await _setup(hass)
+    await hass.async_block_till_done()
+    house = next(call for call in aioclient_mock.mock_calls if str(call[1]).endswith("/house"))
+    assert house[2]["ai"] == "brain"
+    assert not any(str(call[1]).endswith("/answer") for call in aioclient_mock.mock_calls)

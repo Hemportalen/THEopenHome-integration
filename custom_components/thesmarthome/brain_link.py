@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import aiohttp
+import voluptuous as vol
 import yaml
 
 from homeassistant.config_entries import ConfigEntry
@@ -34,12 +35,16 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from . import speakers
 from .const import (
+    AI_BRAIN,
+    AI_HOME_ASSISTANT,
+    CONF_AI_TASK,
     CONF_BRAIN_TOKEN,
     CONF_BRAIN_URL,
     CONF_NEW_OWNER_SINCE,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_SPEAK_SUGGESTIONS,
+    CONF_SUGGEST_AI,
     CONF_SUGGESTIONS,
     DOMAIN,
     ISSUE_ENROLL,
@@ -161,6 +166,7 @@ class BrainLink:
         self._watched: set[str] = set()
         self._unsubs: list[Callable[[], None]] = []
         self._history_task: asyncio.Task | None = None
+        self._answering = False  # asking Home Assistant's AI task for the brain
 
     # -------------------------------------------------------------- talking to the brain
 
@@ -371,6 +377,7 @@ class BrainLink:
                     "quiet_start": int(options.get(CONF_QUIET_START, 23)),
                     "quiet_end": int(options.get(CONF_QUIET_END, 6)),
                     "paused": not options.get(CONF_SUGGESTIONS, True),
+                    "ai": options.get(CONF_SUGGEST_AI, AI_BRAIN),
                 },
             )
         except BrainError as err:
@@ -445,7 +452,48 @@ class BrainLink:
             data = await self.request("GET", "/suggestion")
         except BrainError:
             return
-        suggestion = data.get("suggestion")
+        question = data.get("question")
+        if question and self.entry.options.get(CONF_SUGGEST_AI) == AI_HOME_ASSISTANT and not self._answering:
+            self._answering = True
+            self.hass.async_create_task(self._answer_question(question))
+        await self._show(data.get("suggestion"))
+
+    async def _answer_question(self, question: dict[str, Any]) -> None:
+        """Ask Home Assistant's AI task (a cloud agent, for example) what the brain asked, and give it the answer.
+
+        The brain decides when there is something to suggest and what may be suggested; only the
+        writing is done by the AI task. The voices and the wake word stay in the brain.
+        """
+        try:
+            data: dict[str, Any] = {
+                "task_name": "THEaiBrain suggestion",
+                "instructions": f"{question['system']}\n\n{question['user']}",
+                "structure": question["structure"],
+            }
+            if self.entry.options.get(CONF_AI_TASK):
+                data["entity_id"] = self.entry.options[CONF_AI_TASK]
+            try:
+                response = await self.hass.services.async_call(
+                    "ai_task", "generate_data", data, blocking=True, return_response=True
+                )
+            except (HomeAssistantError, vol.Invalid) as err:
+                _LOGGER.warning("Home Assistant's AI task did not answer the brain: %s", err)
+                return
+            answer = (response or {}).get("data")
+            if not isinstance(answer, dict):
+                return
+            ids = answer.get("entity_id")
+            if isinstance(ids, str):
+                answer["entity_id"] = [part.strip() for part in ids.split(",") if part.strip()]
+            try:
+                result = await self.request("POST", "/answer", {"id": question["id"], "answer": answer})
+            except BrainError:
+                return
+            await self._show(result.get("suggestion"))
+        finally:
+            self._answering = False
+
+    async def _show(self, suggestion: dict[str, Any] | None) -> None:
         new = suggestion is not None and (self.suggestion is None or self.suggestion.get("id") != suggestion.get("id"))
         if suggestion != self.suggestion:
             self.suggestion = suggestion
