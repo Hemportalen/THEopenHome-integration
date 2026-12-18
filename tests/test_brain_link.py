@@ -645,3 +645,24 @@ async def test_thesmarthome_is_not_its_own_assistant(hass: HomeAssistant, aiocli
         result["flow_id"], {"agent": own, "agent_no_control": own, "suggestions": True, "speak_suggestions": False, "quiet_start": 23, "quiet_end": 6}
     )
     assert result["errors"] == {"agent": "own_agent", "agent_no_control": "own_agent"}
+
+
+async def test_a_new_device_reaches_the_brain(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """New or moved entities are sent to the brain within seconds, not at the next hourly update."""
+    from homeassistant.helpers import entity_registry as er
+
+    brain(aioclient_mock)
+    await _setup(hass)
+
+    def houses() -> int:
+        return sum(1 for call in aioclient_mock.mock_calls if str(call[1]).endswith("/house"))
+
+    before = houses()
+    registry = er.async_get(hass)
+    registry.async_get_or_create("light", "demo", "ny_lampa", suggested_object_id="hall_tak")
+    registry.async_get_or_create("light", "demo", "ny_lampa_2", suggested_object_id="hall_vagg")
+    await hass.async_block_till_done()
+    assert houses() == before  # waits for more
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done()
+    assert houses() == before + 1  # once for both

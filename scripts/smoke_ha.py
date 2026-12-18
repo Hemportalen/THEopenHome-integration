@@ -120,6 +120,7 @@ def run_once(config: Path, n: int, settle: float) -> list[str]:
             [sys.executable, "-m", "homeassistant", "-c", str(config), "--log-no-color"],
             stdout=out,
             stderr=subprocess.STDOUT,
+            cwd=config,  # not the repository, whose custom_components/ Python would find first
         )
     try:
         wait_started(log, proc, 600)
