@@ -19,6 +19,8 @@ new version of "Hej huset" from everyone's recordings. The sensor
 sensor.thesmarthome_wake_word says how far it has come and how long is left.
 When a better version is ready it is put in the ESPHome folder and installed
 on every Satellite1, at night (03:00) or at once, as the person chose.
+Without a computer that can train it, the training is done in Google Colab
+(colab.py): the state is "colab" until the person has started the notebook.
 """
 
 from __future__ import annotations
@@ -52,7 +54,7 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from . import wakeword
+from . import colab, wakeword
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -241,9 +243,29 @@ class WakeWordOptimizer:
         if brain is None:
             raise HomeAssistantError("THEaiBrain is not set up")
         self.status = await brain.request("POST", "/wakeword/optimize", {"word": wakeword.WORD, "when": when})
+        if self.status.get("state") == "colab" and self.status.get("ticket"):
+            colab.notify(self.hass, self.status["ticket"], wakeword.WORD)
         self._follow()
         self.changed()
-        return self.status
+        return _public(self.status)
+
+    async def refresh(self) -> None:
+        """The notebook said how far it has come."""
+        brain = _brain(self.hass)
+        if brain is not None:
+            try:
+                self.status = await brain.request("GET", f"/wakeword/optimize?word={wakeword.WORD}")
+            except HomeAssistantError:
+                return
+        self.changed()
+
+    async def colab_finished(self, status: dict[str, Any]) -> None:
+        """The notebook sent back a new version."""
+        self.status = status
+        brain = _brain(self.hass)
+        if brain is not None and status.get("state") == "done" and status.get("improved"):
+            await self._ready(brain, status.get("when", "night"))
+        self.changed()
 
     @callback
     def _follow(self) -> None:
@@ -259,7 +281,7 @@ class WakeWordOptimizer:
             self.status = await brain.request("GET", f"/wakeword/optimize?word={wakeword.WORD}")
         except HomeAssistantError:
             return
-        if self.status.get("state") == "running":
+        if self.status.get("state") in ACTIVE:
             self._follow()
         self.changed()
 
@@ -273,12 +295,15 @@ class WakeWordOptimizer:
             return
         was = self.status.get("state")
         self.status = status
-        if status.get("state") != "running":
+        if status.get("state") not in ACTIVE:
             if self._unpoll is not None:
                 self._unpoll()
                 self._unpoll = None
-            if was == "running" and status.get("state") == "done" and status.get("improved"):
+            # A Colab training is finished through colab_finished, when the notebook sends the model.
+            if was == "running" and status.get("state") == "done" and status.get("improved") and not status.get("colab"):
                 await self._ready(brain, status.get("when", "night"))
+            if status.get("state") == "failed":
+                colab.dismiss(self.hass)
         self.changed()
 
     async def _ready(self, brain, when: str) -> None:
@@ -317,6 +342,14 @@ class WakeWordOptimizer:
             if unsub is not None:
                 unsub()
         self._unpoll = self._uninstall = None
+
+
+ACTIVE = ("running", "colab")  # states in which the brain is asked how far it has come
+
+
+def _public(status: dict[str, Any]) -> dict[str, Any]:
+    """The status without the Colab ticket, for the panels."""
+    return {k: v for k, v in status.items() if k != "ticket"}
 
 
 def _write(path: Path, data: bytes) -> None:

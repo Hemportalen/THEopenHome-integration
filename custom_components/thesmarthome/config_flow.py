@@ -97,6 +97,7 @@ from .devices import (
     remember,
 )
 from .panels import group as panel_group
+
 from .panels.config_flow import PanelFlowMixin
 from .panels.const import KIND_PANEL, KIND_TV, PANEL_KINDS
 from .panels.migrate import migrate_flow_args
@@ -122,6 +123,8 @@ MENU_TEXT = {
     "en": {"save": "Save and close", "not_set": "not set up", "gone": "not found", "weather": "Weather station", "other": "Other brand", "panel": "Wall panel (THEhomePanel)"},
     "sv": {"save": "Spara och stäng", "not_set": "inte inställd", "gone": "hittas inte", "weather": "Väderstation", "other": "Annat märke", "panel": "Väggpanel (THEhomePanel)"},
 }
+
+BRAIN_SERVICE = "_theaibrain._tcp.local."  # THEaiBrain on a computer (discovery.py in THEaiBrain)
 
 
 def _schema(default: list[str], companions: bool = True) -> vol.Schema:
@@ -305,6 +308,8 @@ class TheSmartHomeConfigFlow(PanelFlowMixin, ConfigFlow, domain=DOMAIN):
 
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
         """An ESPHome device announced itself; is it one of ours? Or a THEtv, or a TV that may get it."""
+        if discovery_info.type == BRAIN_SERVICE:
+            return await self._brain_zeroconf(discovery_info)
         if discovery_info.type != "_esphomelib._tcp.local.":
             return await self._tv_zeroconf(discovery_info)
         props = discovery_info.properties
@@ -342,6 +347,60 @@ class TheSmartHomeConfigFlow(PanelFlowMixin, ConfigFlow, domain=DOMAIN):
 
     # -- THEaiBrain as an app in Home Assistant --------------------------------
 
+    # -- THEaiBrain on a computer, found on the network ----------------------------
+
+    def _house(self):
+        return next(
+            (e for e in self._async_current_entries(include_ignore=False) if entry_kind(e) == KIND_HOUSE), None
+        )
+
+    async def _brain_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
+        """THEaiBrain announced itself on a computer: offer it as the house's brain."""
+        house = self._house()
+        if house is None:
+            return self.async_abort(reason="house_first")
+        url = f"http://{discovery_info.host}:{discovery_info.port or 8765}"
+        name = discovery_info.name.removesuffix("." + BRAIN_SERVICE)
+        await self.async_set_unique_id(f"theaibrain_{discovery_info.properties.get('id') or discovery_info.host}")
+        self._abort_if_unique_id_configured()
+        current, token = house.options.get(CONF_BRAIN_URL), house.options.get(CONF_BRAIN_TOKEN)
+        if current == url:
+            return self.async_abort(reason="already_configured")
+        if token:
+            # The brain already in use, on a new address? Then just follow it.
+            try:
+                await brain_link.async_check(self.hass, url, token)
+            except brain_link.BrainError:
+                pass
+            else:
+                self.hass.config_entries.async_update_entry(house, options={**house.options, CONF_BRAIN_URL: url})
+                return self.async_abort(reason="already_configured")
+        self._found_brain = (house.entry_id, url, name)
+        self.context["title_placeholders"] = {"name": name}
+        return await self.async_step_brain_found()
+
+    async def async_step_brain_found(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry_id, url, name = self._found_brain
+        house = self.hass.config_entries.async_get_entry(entry_id)
+        errors: dict[str, str] = {}
+        if user_input is not None and house is not None:
+            try:
+                token = await brain_link.async_pair(self.hass, url)
+                await brain_link.async_check(self.hass, url, token)
+            except brain_link.BrainError as err:
+                errors["base"] = str(err) if str(err) in ("pairing_closed", "invalid_token") else "cannot_connect"
+            else:
+                self.hass.config_entries.async_update_entry(
+                    house, options={**house.options, CONF_BRAIN_URL: url, CONF_BRAIN_TOKEN: token}
+                )
+                return self.async_abort(reason="brain_added")
+        current = house.options.get(CONF_BRAIN_URL) if house else None
+        return self.async_show_form(
+            step_id="brain_found",
+            description_placeholders={"name": name, "url": url, "current": current or "-"},
+            errors=errors,
+        )
+
     async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
         """The THEaiBrain app said where it is: offer it as the house's brain."""
         config = discovery_info.config
@@ -350,9 +409,7 @@ class TheSmartHomeConfigFlow(PanelFlowMixin, ConfigFlow, domain=DOMAIN):
             token = str(config["token"])
         except (KeyError, TypeError, ValueError):
             return self.async_abort(reason="not_supported")
-        house = next(
-            (e for e in self._async_current_entries(include_ignore=False) if entry_kind(e) == KIND_HOUSE), None
-        )
+        house = self._house()
         if house is None:
             # THEsmartHome is not set up yet; the app tells Home Assistant again at its next start.
             return self.async_abort(reason="house_first")

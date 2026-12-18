@@ -500,6 +500,22 @@ class BrainLink:
             await self.hass.services.async_call("automation", "reload", blocking=True)
 
 
+async def async_pair(hass: HomeAssistant, url: str) -> str:
+    """POST /pair: the token, from a brain that was found on the network. Raises BrainError."""
+    session = async_get_clientsession(hass)
+    try:
+        async with session.post(f"{url.rstrip('/')}/pair", timeout=TIMEOUT) as response:
+            if response.status == 403:
+                raise BrainError("pairing_closed")
+            response.raise_for_status()
+            token = (await response.json()).get("token")
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
+        raise BrainError("cannot_connect") from err
+    if not token:
+        raise BrainError("cannot_connect")
+    return str(token)
+
+
 async def async_check(hass: HomeAssistant, url: str, token: str) -> dict[str, Any]:
     """GET /health, for the options form. Raises BrainError."""
     session = async_get_clientsession(hass)

@@ -190,7 +190,7 @@ The panels' Home page shows one suggestion at a time, written by an AI from the 
 
 The work is done by [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain), THEsmartHome's AI brain. Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion. It runs in one of two ways:
 
-- **On a computer of your own** (Mac or Windows) next to Ollama: [install THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) there. Its installer prints an address and a token; enter them under **THEsmartHome → Configure → Assistant**.
+- **On a computer of your own** (Mac or Windows) next to Ollama: [install THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) there. It announces itself on the local network, and THEsmartHome asks you to accept it under **Settings → Devices & services**; then it fetches the token and sets everything up. If the computer gets a new address, THEsmartHome follows it. The installer also prints the address and token, to enter them by hand under **THEsmartHome → Configure → Assistant**.
 - **Without a computer for AI**, as the **THEaiBrain** app in Home Assistant (Home Assistant OS): the brain runs in the app and the cloud AI you have chosen as Home Assistant's AI task (such as ChatGPT) writes the suggestions, so the heavy work is done in the cloud. Install the app from [THEsmartHome apps](https://github.com/Hemportalen/THEsmartHome-apps); THEsmartHome finds it by itself and asks you to accept it under **Settings → Devices & services**.
 
 Under **THEsmartHome → Configure → Assistant**, choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
@@ -220,10 +220,10 @@ Each person in the house gets a voice profile, so the assistant knows who is ask
 
 ## Recording the wake word "Hej huset"
 
-THEsmartHome's own wake word is trained on the Mac Studio, and it gets much better with the household's own voices. **Configure → Wake word** records them on a Satellite1, through the same microphones that will listen for it:
+THEsmartHome's own wake word is trained by THEaiBrain, and it gets much better with the household's own voices. **Configure → Wake word** records them on a Satellite1, through the same microphones that will listen for it:
 
 1. Choose who is speaking and which Satellite1. It asks for *Hej huset* about 20 times (normally, quietly, quickly, a few steps away), then for eight words that are not it (*hej*, *huset*, *hela huset* ...). About three minutes per person.
-2. The audio goes to the brain, which saves it as WAV files on the Mac Studio, in the folders the wake word trainer reads. Home Assistant keeps none of it.
+2. The audio goes to THEaiBrain, which saves it as WAV files in the folders the wake word trainer reads. Home Assistant keeps none of it.
 3. When the training is done, **Configure → Wake word → Delete all recordings** removes them from the Mac.
 
 It needs the brain and *Recognise who is speaking* (the audio comes through THEsmartHome's speech-to-text). How the model is trained and put on the Satellite1: [Wake word](https://github.com/Hemportalen/THEsmartHome/blob/main/Satellite1/docs/wake-word.md).
@@ -232,7 +232,9 @@ It needs the brain and *Recognise who is speaking* (the audio comes through THEs
 
 On a wall panel, **Admin › Personer › Lär känna Lisa** does it all at once. The Satellite1 in the panel's room listens while the panel shows one step at a time: 15 everyday sentences (for *who is speaking*), then *Hej huset* in different tones, close and 4–5 metres away. The panel drives it through the action `thesmarthome.get_to_know`. Nothing is saved unless every step is done; **Avsluta** forgets all of it.
 
-**Optimera väckningsordet** (`thesmarthome.optimize_wake_word`) then builds a new version of *Hej huset* from everyone's recordings on the Mac Studio. `sensor.thesmarthome_wake_word` shows how far it has come and how long is left. A better version is put in `esphome/thesmarthome/wake-words/` and installed on every Satellite1 at 03:00, or at once if that was chosen (each one restarts, one at a time).
+**Optimera väckningsordet** (`thesmarthome.optimize_wake_word`) then builds a new version of *Hej huset* from everyone's recordings. `sensor.thesmarthome_wake_word` shows how far it has come and how long is left. A better version is put in `esphome/thesmarthome/wake-words/` and installed on every Satellite1 at 03:00, or at once if that was chosen (each one restarts, one at a time).
+
+**Without a computer that can train it** (THEaiBrain as an app in Home Assistant, or a computer without a graphics card), the training is done in **Google Colab**, for free on Google's graphics cards. Pressing **Optimera väckningsordet** shows a notification in Home Assistant with a link to the notebook and a code. Paste the code into the notebook and choose **Runtime → Run all**; keep the tab open for about an hour. The notebook fetches the recordings, trains, and sends the new version back to Home Assistant, which uses it only if it is better. Colab reaches Home Assistant through its address on the internet, so this needs Home Assistant Cloud or an external URL. The code works for this one training and for at most a day. The recordings of the wake word are sent to Google for the training.
 
 ## Things to know
 
