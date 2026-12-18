@@ -31,7 +31,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 
 from . import speakers
 from .const import (
@@ -56,6 +57,7 @@ SIGNAL_SUGGESTION = f"{DOMAIN}_suggestion"
 SEND_EVERY = timedelta(seconds=30)
 ASK_EVERY = timedelta(seconds=30)
 HOUSE_EVERY = timedelta(hours=1)
+HOUSE_SOON = 10  # seconds after the last new or moved entity
 HISTORY_DAYS = 28
 TIMEOUT = aiohttp.ClientTimeout(total=20)
 
@@ -166,6 +168,7 @@ class BrainLink:
         self._watched: set[str] = set()
         self._unsubs: list[Callable[[], None]] = []
         self._history_task: asyncio.Task | None = None
+        self._house_later: Callable[[], None] | None = None  # a new or moved entity: the house is sent soon
         self._answering = False  # asking Home Assistant's AI task for the brain
 
     # -------------------------------------------------------------- talking to the brain
@@ -233,11 +236,33 @@ class BrainLink:
         self._unsubs.append(async_track_time_interval(self.hass, self._send_house, HOUSE_EVERY))
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated))
         self.entry.async_create_background_task(self.hass, self._first_contact(), "thesmarthome brain")
+        # Other integrations' entities may come after THEsmartHome: send the whole house once Home Assistant runs.
+        self._unsubs.append(async_at_started(self.hass, self._started))
+
+    @callback
+    def _started(self, _hass: HomeAssistant) -> None:
+        self.entry.async_create_background_task(self.hass, self._send_house(), "thesmarthome house")
+
+    @callback
+    def _send_house_soon(self) -> None:
+        """Entities were added, removed or moved: send the house in a little while, once for all of them."""
+        if self._house_later is not None:
+            self._house_later()
+
+        @callback
+        def send(_now: Any) -> None:
+            self._house_later = None
+            self.entry.async_create_background_task(self.hass, self._send_house(), "thesmarthome house")
+
+        self._house_later = async_call_later(self.hass, HOUSE_SOON, send)
 
     def async_stop(self) -> None:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        if self._house_later is not None:
+            self._house_later()
+            self._house_later = None
         if self._history_task:
             self._history_task.cancel()
 
@@ -257,9 +282,13 @@ class BrainLink:
 
     @callback
     def _registry_updated(self, event: Event) -> None:
-        """A new person: ask for their voice."""
-        if event.data.get("action") in ("create", "remove") and str(event.data.get("entity_id", "")).startswith("person."):
+        """A new person: ask for their voice. A new, removed or moved entity: the brain gets the house again."""
+        action = event.data.get("action")
+        if action in ("create", "remove") and str(event.data.get("entity_id", "")).startswith("person."):
             self.entry.async_create_background_task(self.hass, self.update_voice_issues(), "thesmarthome voices")
+        changes = event.data.get("changes") or {}
+        if action in ("create", "remove") or (action == "update" and {"area_id", "device_id", "name", "entity_id", "options"} & set(changes)):
+            self._send_house_soon()
 
     async def update_voice_issues(self) -> None:
         """A notice for every person whose voice the brain does not know yet."""

@@ -55,3 +55,30 @@ jobs:
         with:
           name: home-assistant-logs
           path: /tmp/smoke/*.log
+
+  # A virtual house: a real Home Assistant and a real THEaiBrain with four weeks of habits must show a
+  # suggestion, written by THEaiBrain (Ollama) and by Home Assistant's AI task. With the OPENAI_API_KEY
+  # secret, OpenAI's ChatGPT writes it; without it, a stand-in does.
+  virtual-house:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: |
+          python -m venv /tmp/ha
+          /tmp/ha/bin/pip install -r requirements_test.txt
+      - run: /tmp/ha/bin/python scripts/virtual_house.py --keep /tmp/house
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-house
+          path: |
+            /tmp/house/*/*.log
+            /tmp/house/*/*.jsonl
+            /tmp/house/*/homeassistant/*.jsonl

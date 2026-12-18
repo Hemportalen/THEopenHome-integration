@@ -265,6 +265,8 @@ pytest
 
 `python scripts/smoke_ha.py` starts a real Home Assistant with THEsmartHome and every module, twice (the first start installs the packages, the second loads them), with a `configuration.yaml` that sets `logger`, `http` and `recorder` itself. Any error in the log fails it. CI runs it on every push; the logs are kept as the run's artifact.
 
+`python scripts/virtual_house.py` is the nearest thing to trying THEsmartHome at home: a real Home Assistant and a real THEaiBrain, a kitchen with a ceiling light and a presence sensor (`tests/virtual_house`) and four weeks of habits. Today the light is still on an hour after it usually goes off and nobody is in the kitchen; the suggestion must show in Home Assistant, written by THEaiBrain (a stand-in Ollama) and by Home Assistant's AI task. With `OPENAI_API_KEY` set (a repository secret in CI), OpenAI's ChatGPT writes it.
+
 Settings that `configuration.yaml` already has are left out of the installed packages (a comment marks each), because Home Assistant refuses a whole package that repeats one.
 
 ## License
