@@ -3,7 +3,6 @@
 # The basics every other THEsmartHome package builds on:
 # - http: ban an address after repeated failed logins
 # - recorder: how long history is kept, and noisy entities left out
-# - logger: quiet by default
 # - house mode: home / away / night / vacation, used by lighting, climate,
 #   security, household and panels
 # - one notification script, so every package notifies the same way
@@ -41,8 +40,8 @@ recorder:
       - sensor.*_uptime
       - sensor.*_last_restart
 
-logger:
-  default: warning
+# No logger: here. A package may not set a key that configuration.yaml also sets, and many
+# houses set logger: default themselves; the whole package would then fail to load.
 
 input_select:
   thesmarthome_house_mode:

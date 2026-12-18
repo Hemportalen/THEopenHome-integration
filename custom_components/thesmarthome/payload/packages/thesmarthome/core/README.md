@@ -1,6 +1,6 @@
 # core
 
-HTTP settings, recorder and logger, the house mode, the shared notification and the defaults for every package.
+HTTP settings and recorder, the house mode, the shared notification and the defaults for every package.
 
 | File | What it does |
 |---|---|
