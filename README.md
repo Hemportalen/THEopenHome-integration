@@ -20,7 +20,7 @@ Works on every installation type (OS, Container, Core, Supervised).
 1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/Hemportalen/THEopenHome-integration` with type **Integration**.
    Or use the button: [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Hemportalen&repository=THEopenHome-integration&category=integration)
 2. Download **THEopenHome** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, Satellite1, weather station) gets a row of its own below it.
+3. Go to **Settings → Devices & services → Add integration → THEopenHome** and choose your modules. This adds the row for the house; **Reconfigure** on it changes the modules later. Every THEopenHome device (THEwallSwitch, Satellite1, Everything Presence Pro, weather station) gets a row of its own below it.
 4. Follow the repairs: fill in `secrets.yaml` if asked, and restart.
 
 Updates show up in HACS. After an update, restart once to get the new integration, and once more when the repair asks you to, to load the updated packages.
@@ -149,6 +149,16 @@ THEopenHome's assistant reads the answer with the voice of the Satellite1's assi
 This needs **THEopenHome** as the conversation agent, with *Prefer handling commands locally* off.
 
 **Timers** ring in the same speakers with THEopenHome's Satellite1 firmware (`theopenhome/timers.yaml`). THEopenHome says *"Timern pasta är klar"* every few seconds until it is stopped. Say "Stop" or press the Satellite1's button, as before. Without a speaker in the room, or without Home Assistant, the Satellite1 rings itself. THEopenHome puts the firmware parts in `/config/esphome/theopenhome/`, where the ESPHome Device Builder finds them. The trained "Hej huset" model goes there too.
+
+## Everything Presence Pro
+
+The [Everything Presence Pro](https://docs.everythingsmart.io/s/products/doc/everything-presence-pro-nh3fIXmow9) from Everything Smart Technology sees who is in a room and where. ESPHome talks to it; THEopenHome gives it a row, and the wall panels set it up by touch:
+
+1. Connect the sensor to the network. Every wall panel asks to add it (house code, room, a name you write), and **Settings → Devices & services** shows a card, **Everything Presence Pro found**, too.
+2. Right after it is added, and later under **Admin › Enheter › Everything Presence Pro** on a panel: draw the room around the sensor, up to four zones and two areas to ignore (dragged with a finger), how long the room and each zone stay occupied, the sensor's angle and range, the static presence sensor's range and sensitivity (its *Apply* buttons are pressed for you), the LED and the relay. The people it sees right now are shown as dots in the drawing.
+3. With the CO2 module, the panel shows the CO2 level and can calibrate it.
+
+The zones are the firmware's polygon zones (`Polygon Zone 1–4`, `Polygon Exclusion 1–2`); drawing zone 2–4 turns on their entities. The room drawing is kept by THEopenHome. The sensor's temperature and humidity are not used.
 
 ## Suggestions from the house AI
 
