@@ -8,7 +8,8 @@ here changes the same things as the cards and Configure under Settings › Devic
 - a new Satellite1: found on the network, added with its room and a name the user writes;
 - a Satellite1's settings: name, room, voice (wake word, sensitivity, assistant, wake
   sound), where the answers are spoken, and the role used when the voice is not known;
-- a person's role, which follows them wherever their voice is recognised.
+- a person's role, which follows them wherever their voice is recognised;
+- a new THEwallSwitch, added like a Satellite1, and what each of its modules does.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 
-from . import roles, satellite1, speakers
+from . import roles, satellite1, speakers, wallswitch
 from .const import (
     CONF_AREA,
     CONF_KIND,
@@ -26,9 +27,11 @@ from .const import (
     CONF_NAME,
     CONF_PEOPLE,
     CONF_REPLY,
+    CONF_SLOTS,
     CONF_SPEAKER,
     DOMAIN,
     KIND_SATELLITE1,
+    KIND_WALLSWITCH,
     REPLIES,
     REPLY_SPEAKER,
 )
@@ -46,6 +49,7 @@ from .devices import (
 from .get_to_know import person_for
 
 DATA_PANEL_API = "panel_api"
+PANEL_KINDS = (KIND_SATELLITE1, KIND_WALLSWITCH)
 SOURCE_ADD_DEVICE = "add_device"  # config_flow.SOURCE_ADD_DEVICE
 VOICE = (
     satellite1.SETTING_WAKE_WORD,
@@ -86,11 +90,14 @@ class PanelApi:
     # -- New Satellite1 ------------------------------------------------------------------
 
     @callback
-    def found(self) -> list[dict[str, Any]]:
-        """Satellite1 found and not added: [{mac, name}] (the same list as the card's)."""
-        dtype = DEVICE_TYPES[KIND_SATELLITE1]
+    def found(self, kind: str = KIND_SATELLITE1) -> list[dict[str, Any]]:
+        """Devices of this kind (Satellite1, THEwallSwitch) found and not added: [{mac, name}]
+        (the same list as the card's)."""
+        if kind not in PANEL_KINDS:
+            raise PanelApiError("not_found")
+        dtype = DEVICE_TYPES[kind]
         added = {e.unique_id for e in self.hass.config_entries.async_entries(DOMAIN)}
-        found = {mac: dict(info) for mac, info in pending(self.hass, KIND_SATELLITE1).items()}
+        found = {mac: dict(info) for mac, info in pending(self.hass, kind).items()}
         for mac, device in registry_devices(self.hass, dtype).items():
             found.setdefault(mac, {CONF_MAC: mac, CONF_NAME: device.name_by_user or device.name or dtype.label})
         return [
@@ -99,22 +106,24 @@ class PanelApi:
             if mac not in added
         ]
 
-    async def add(self, mac: str, name: str, area: str | None) -> str:
-        """Add a Satellite1 found on the network, with its room and name. Returns its entry ID."""
-        info = dict(pending(self.hass, KIND_SATELLITE1).get(mac) or {})
-        if not info and mac not in registry_devices(self.hass, DEVICE_TYPES[KIND_SATELLITE1]):
+    async def add(self, mac: str, name: str, area: str | None, kind: str = KIND_SATELLITE1) -> str:
+        """Add a device found on the network, with its room and name. Returns its entry ID."""
+        if kind not in PANEL_KINDS:
+            raise PanelApiError("not_found")
+        info = dict(pending(self.hass, kind).get(mac) or {})
+        if not info and mac not in registry_devices(self.hass, DEVICE_TYPES[kind]):
             raise PanelApiError("not_found")
         name = name.strip()[:60]
         if not name:
             raise PanelApiError("no_name")
-        info.update({CONF_MAC: mac, CONF_KIND: KIND_SATELLITE1, CONF_NAME: name, CONF_AREA: area or None})
+        info.update({CONF_MAC: mac, CONF_KIND: kind, CONF_NAME: name, CONF_AREA: area or None})
         await async_add_to_esphome(self.hass, info)
         await self.hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_ADD_DEVICE}, data=info)
-        forget(self.hass, KIND_SATELLITE1, mac)
+        forget(self.hass, kind, mac)
         # The card in Home Assistant goes when nothing is left on it.
-        if not self.found():
+        if not self.found(kind):
             for flow in self.hass.config_entries.flow.async_progress_by_handler(DOMAIN):
-                if flow["context"].get(CONF_KIND) == KIND_SATELLITE1:
+                if flow["context"].get(CONF_KIND) == kind:
                     self.hass.config_entries.flow.async_abort(flow["flow_id"])
         entry = next((e for e in self.hass.config_entries.async_entries(DOMAIN) if e.unique_id == mac), None)
         if entry is None:
@@ -124,11 +133,11 @@ class PanelApi:
     # -- The Satellite1 in the house --------------------------------------------------------
 
     @callback
-    def satellites(self) -> list[dict[str, Any]]:
+    def satellites(self, kind: str = KIND_SATELLITE1) -> list[dict[str, Any]]:
         """[{entry_id, name, area, room}], by room."""
         areas = ar.async_get(self.hass)
         out = []
-        for entry in device_entries(self.hass, KIND_SATELLITE1):
+        for entry in device_entries(self.hass, kind):
             device = device_for_mac(self.hass, entry.data[CONF_MAC])
             area_id = (device.area_id if device else None) or entry.data.get(CONF_AREA)
             area = areas.async_get_area(area_id) if area_id else None
@@ -139,9 +148,13 @@ class PanelApi:
             })
         return sorted(out, key=lambda s: (s["room"], s["name"]))
 
-    def _entry(self, entry_id: str) -> Any:
+    @callback
+    def wallswitches(self) -> list[dict[str, Any]]:
+        return self.satellites(KIND_WALLSWITCH)
+
+    def _entry(self, entry_id: str, kind: str = KIND_SATELLITE1) -> Any:
         entry = self.hass.config_entries.async_get_entry(entry_id)
-        if entry is None or entry.domain != DOMAIN or entry.data.get(CONF_KIND) != KIND_SATELLITE1:
+        if entry is None or entry.domain != DOMAIN or entry.data.get(CONF_KIND) != kind:
             raise PanelApiError("not_found")
         return entry
 
@@ -191,6 +204,80 @@ class PanelApi:
             data[CONF_AREA] = area
         self.hass.config_entries.async_update_entry(entry, title=title, data=data, options=options)
 
+    # -- A THEwallSwitch and its modules ---------------------------------------------------
+
+    @callback
+    def wallswitch(self, entry_id: str) -> dict[str, Any]:
+        """Name, room and every module (THEsmartKnob, THEtoggleSwitches) with its settings."""
+        entry = self._entry(entry_id, KIND_WALLSWITCH)
+        me = next(s for s in self.wallswitches() if s["entry_id"] == entry_id)
+        device = device_for_mac(self.hass, entry.data[CONF_MAC])
+        found = {
+            slot: info for (controller, slot), info in wallswitch.async_find_slots(self.hass).items()
+            if device is not None and controller == device.id
+        }
+        stored = entry.options.get(CONF_SLOTS, {})
+        modules = []
+        for slot in range(1, wallswitch.NUM_SLOTS + 1):
+            info = found.get(slot)
+            mtype = wallswitch.module_type(self.hass, info) if info else None
+            settings = stored.get(str(slot))
+            kind = KNOB if mtype == wallswitch.MODULE_KNOB else TOGGLE if mtype == wallswitch.MODULE_TOGGLE else None
+            if kind is None and not settings:
+                continue
+            modules.append({
+                "slot": slot, "address": wallswitch.slot_address(slot),
+                "type": kind or (settings or {}).get("type") or KNOB, "present": kind is not None,
+                "settings": dict(settings or {}),
+            })
+        return {"name": me["name"], "area": me["area"], "online": device is not None and bool(found), "modules": modules}
+
+    @callback
+    def entities(self, domains: list[str]) -> list[dict[str, Any]]:
+        """Entities a module can control: [{entity_id, name, area, options}], by name."""
+        from homeassistant.helpers import device_registry as dr, entity_registry as er  # noqa: PLC0415
+
+        ents, devs = er.async_get(self.hass), dr.async_get(self.hass)
+        out = []
+        for state in self.hass.states.async_all([d for d in domains if d in ALL_DOMAINS]):
+            entry = ents.async_get(state.entity_id)
+            if entry is not None and (entry.hidden or entry.disabled or entry.entity_category):
+                continue
+            area = entry.area_id if entry else None
+            if entry and not area and entry.device_id and (device := devs.async_get(entry.device_id)):
+                area = device.area_id
+            item = {"entity_id": state.entity_id, "name": state.name, "area": area}
+            if "options" in state.attributes:
+                item["options"] = list(state.attributes["options"])[:30]
+            out.append(item)
+        return sorted(out, key=lambda e: e["name"].lower())
+
+    async def save_wallswitch(self, entry_id: str, patch: dict[str, Any]) -> None:
+        """Change what the patch has: name, area, modules {slot: settings}."""
+        entry = self._entry(entry_id, KIND_WALLSWITCH)
+        options = dict(entry.options)
+        if "modules" in patch:
+            slots = dict(options.get(CONF_SLOTS, {}))
+            for slot, settings in patch["modules"].items():
+                if not 1 <= int(slot) <= wallswitch.NUM_SLOTS:
+                    raise PanelApiError("bad_module")
+                module = clean_module(settings)
+                if not module["name"]:
+                    label = "THEtoggleSwitches" if module["type"] == TOGGLE else "THEsmartKnob"
+                    module["name"] = f"{label} {wallswitch.slot_address(int(slot))}"
+                slots[str(int(slot))] = module
+            options[CONF_SLOTS] = slots
+        data = dict(entry.data)
+        title = entry.title
+        if "name" in patch or "area" in patch:
+            name = str(patch.get("name") or "").strip()[:60] or None
+            area = patch.get("area") if "area" in patch else data.get(CONF_AREA)
+            async_apply_name_and_area(self.hass, entry.data[CONF_MAC], name, area)
+            if name:
+                data[CONF_NAME] = title = name
+            data[CONF_AREA] = area
+        self.hass.config_entries.async_update_entry(entry, title=title, data=data, options=options)
+
     # -- A person's role (by voice) ---------------------------------------------------------
 
     @callback
@@ -207,6 +294,66 @@ class PanelApi:
         people = dict(house.options.get(CONF_PEOPLE) or {})
         people[person_for(self.hass, name)] = clean_role(role, person=True)
         self.hass.config_entries.async_update_entry(house, options={**house.options, CONF_PEOPLE: people})
+
+
+KNOB = "knob"
+TOGGLE = "toggle"
+ALL_DOMAINS = sorted({d for ds in (*wallswitch.KNOB_CATEGORIES.values(), *wallswitch.TOGGLE_CATEGORIES.values()) for d in ds})
+
+
+def _text(value: Any, size: int = 60) -> str:
+    return str(value or "").strip()[:size]
+
+
+def _entity(value: Any, domains: tuple[str, ...]) -> str | None:
+    value = _text(value, 255)
+    return value if value and value.split(".")[0] in domains else None
+
+
+def _number(value: Any, low: float, high: float) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and low <= value <= high else None
+
+
+def clean_module(value: dict[str, Any]) -> dict[str, Any]:
+    """A module's settings as Configure stores them (see the THEwallSwitch options flow)."""
+    if value.get("type") == TOGGLE:
+        toggles = []
+        for i, t in enumerate((list(value.get("toggles") or []) + [{}, {}])[:2], start=1):
+            category = t.get("category") if t.get("category") in wallswitch.TOGGLE_CATEGORIES else "on_off"
+            domains = wallswitch.TOGGLE_CATEGORIES[category]
+            toggle: dict[str, Any] = {
+                "name": _text(t.get("name")) or f"Toggle {i}", "category": category,
+                "mode": t.get("mode") if t.get("mode") in ("position", "flip") else "position",
+            }
+            if domains and (entity := _entity(t.get("entity"), domains)):
+                toggle["entity"] = entity
+            if category == "scene" and (entity_b := _entity(t.get("entity_b"), domains)):
+                toggle["entity_b"] = entity_b
+            if category == "house_mode":
+                toggle["option_l1"], toggle["option_l2"] = _text(t.get("option_l1"), 100), _text(t.get("option_l2"), 100)
+            if category == "light":
+                for key, low, high in (("brightness", 1, 100), ("color_temp", 2000, 6500)):
+                    if (number := _number(t.get(key), low, high)) is not None:
+                        toggle[key] = number
+            if category == "fan":
+                toggle["high"] = _number(t.get("high"), 0, 100) or 100
+                toggle["normal"] = _number(t.get("normal"), 0, 100) or 40
+            toggles.append(toggle)
+        return {"type": TOGGLE, "name": _text(value.get("name")), "area": value.get("area") or None, "toggles": toggles}
+    category = value.get("category") if value.get("category") in wallswitch.KNOB_CATEGORIES else "light"
+    held = value.get("held_category")
+    held = held if held in wallswitch.KNOB_CATEGORIES else wallswitch.HELD_NONE
+    knob: dict[str, Any] = {
+        "type": KNOB, "name": _text(value.get("name")), "area": value.get("area") or None,
+        "category": category, "held_category": held,
+        "step": value.get("step") if value.get("step") in wallswitch.STEP_SIZES else wallswitch.DEFAULT_STEP,
+        "invert": bool(value.get("invert")),
+    }
+    for key, cat in (("entity", category), ("held_entity", held)):
+        domains = wallswitch.KNOB_CATEGORIES.get(cat, ())
+        if domains and (entity := _entity(value.get(key), domains)):
+            knob[key] = entity
+    return knob
 
 
 @callback
