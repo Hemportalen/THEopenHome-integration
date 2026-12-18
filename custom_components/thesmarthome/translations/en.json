@@ -401,26 +401,30 @@
       },
       "assistant": {
         "title": "The house AI",
-        "description": "Choose \"THEsmartHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.\n\nSuggestions come from THEaiBrain, THEsmartHome's AI brain on a Mac or Windows computer next to Ollama. Install it from the THEaiBrain folder in the THEsmartHome repository and enter the address and token it prints.",
+        "description": "THEsmartHome's assistant passes each question on to one of the two assistants chosen here, with the role of the person or room it came from. Choose \"THEsmartHome\" as the conversation agent of the voice assistant your Satellite1s use (Settings → Voice assistants).\n\nSuggestions come from THEaiBrain. THEsmartHome finds it by itself (on a computer in the house or as an app in Home Assistant); the address and token below are only needed to enter it by hand. The voice profiles and the wake word stay in THEaiBrain whichever AI writes the suggestions.",
         "data": {
-          "agent": "AI agent",
-          "agent_no_control": "AI agent without home control",
+          "agent": "Assistant that controls the home",
+          "agent_no_control": "Conversation assistant",
           "brain_url": "THEaiBrain (address)",
           "brain_token": "Token",
           "suggestions": "Suggestions on the panels",
           "speak_suggestions": "Say new suggestions in rooms where someone is",
           "quiet_start": "Quiet from (hour)",
           "quiet_end": "Quiet until (hour)",
-          "voice_id": "Recognise who is speaking"
+          "voice_id": "Recognise who is speaking",
+          "suggest_ai": "Who writes the suggestions",
+          "ai_task": "AI task for the suggestions"
         },
         "data_description": {
-          "agent": "For example an Ollama conversation agent with the AI tool Device control.",
-          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools.",
-          "brain_url": "For example http://192.168.1.20:8765. Empty: no suggestions.",
+          "agent": "Answers and carries out what people who may control the house ask for: lights, heating, music. A local agent (Ollama with the AI tool Device control) or a cloud agent (OpenAI, Google, Anthropic) with home control turned on.",
+          "agent_no_control": "Only talks: answers questions but controls nothing. Used for children and guests, and by a Satellite1 that may not control the house. An agent with no AI tools.",
+          "brain_url": "Only needed by hand, for example http://192.168.1.20:8765.",
           "brain_token": "Leave empty to keep the token you entered before.",
           "speak_suggestions": "Played on the room's ceiling speakers. Off: suggestions are only shown on the panels.",
           "quiet_start": "No new suggestions between these hours.",
-          "voice_id": "Each person's own role, wherever they are. THEsmartHome sets up the voice assistants by itself: their speech-to-text (Whisper) keeps doing the words."
+          "voice_id": "Each person's own role, wherever they are. THEsmartHome sets up the voice assistants by itself: their speech-to-text (Whisper) keeps doing the words.",
+          "suggest_ai": "THEaiBrain: Ollama on THEaiBrain's computer, nothing leaves the house. Home Assistant's AI task: a cloud agent such as ChatGPT writes them; THEaiBrain still decides when and what may be suggested.",
+          "ai_task": "Empty: the one chosen under Settings → System → General."
         }
       },
       "role": {
@@ -602,6 +606,12 @@
         "room": "The room's ceiling speakers",
         "speaker": "A speaker I choose",
         "satellite": "The Satellite1's own speaker"
+      }
+    },
+    "suggest_ai": {
+      "options": {
+        "brain": "THEaiBrain (local, Ollama)",
+        "home_assistant": "Home Assistant's AI task (for example a cloud agent)"
       }
     }
   },

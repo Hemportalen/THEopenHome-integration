@@ -142,7 +142,7 @@ Each Satellite1 can have a role, so the assistant knows who it is talking to. **
 
 It applies straight away. To use it:
 
-1. **THEsmartHome → Configure → Assistant:** choose the house AI agent (for example an Ollama conversation agent with the AI tool *Device control*), and an agent without AI tools for Satellite1s that may not control the house.
+1. **THEsmartHome → Configure → Assistant:** choose the **assistant that controls the home** (for example an Ollama or ChatGPT conversation agent with the AI tool *Device control*) and a **conversation assistant** without AI tools, used by Satellite1s that may not control the house.
 2. **Settings → Voice assistants:** choose **THEsmartHome** as the conversation agent of the assistant the Satellite1s use. THEsmartHome turns *Prefer handling commands locally* off by itself, since it answers simple commands itself.
 
 THEsmartHome passes each question on to the chosen agent, with the room's role added to that agent's own instructions. The roles are instructions to the AI, not a lock: a local model mostly follows them, but not always. Turning off home control is a real limit.
@@ -193,7 +193,12 @@ The work is done by [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tre
 - **On a computer of your own** (Mac or Windows) next to Ollama: [install THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) there. It announces itself on the local network, and THEsmartHome asks you to accept it under **Settings → Devices & services**; then it fetches the token and sets everything up. If the computer gets a new address, THEsmartHome follows it. The installer also prints the address and token, to enter them by hand under **THEsmartHome → Configure → Assistant**.
 - **Without a computer for AI**, as the **THEaiBrain** app in Home Assistant (Home Assistant OS): the brain runs in the app and the cloud AI you have chosen as Home Assistant's AI task (such as ChatGPT) writes the suggestions, so the heavy work is done in the cloud. Install the app from [THEsmartHome apps](https://github.com/Hemportalen/THEsmartHome-apps); THEsmartHome finds it by itself and asks you to accept it under **Settings → Devices & services**.
 
-Under **THEsmartHome → Configure → Assistant**, choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
+Under **THEsmartHome → Configure → Assistant**, choose quiet hours (no new suggestions at night), whether new suggestions are also said in rooms where someone is, and **who writes the suggestions**:
+
+- **THEaiBrain** (default): the brain writes them with its own AI (Ollama on the computer, or Home Assistant's AI task in the app).
+- **Home Assistant's AI task**: the brain still decides when there is something to suggest and checks what may be suggested, but the AI task you choose (for example ChatGPT) writes the text. Use this to keep a computer of your own but let a cloud agent do the writing.
+
+Whichever you choose, the voices, voice profiles and the wake word stay in THEaiBrain and keep working the same way.
 
 - **Habits:** counted every night from the last four weeks, per room and weekday or weekend. The first time, Home Assistant sends the brain its history once, a day at a time.
 - **One at a time:** a suggestion stays until it is answered, done, or two hours old. *Not now* keeps it away for a day (a week after the third time).

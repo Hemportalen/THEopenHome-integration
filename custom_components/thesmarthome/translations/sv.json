@@ -401,26 +401,30 @@
       },
       "assistant": {
         "title": "Husets AI",
-        "description": "Välj \"THEsmartHome\" som konversationsagent i den assistent som dina Satellite1 använder (Inställningar → Röstassistenter). Den skickar varje fråga vidare till AI:n du väljer här, med rollen för rummet frågan kom från.\n\nFörslagen kommer från THEaiBrain, THEsmartHomes AI-hjärna på en Mac- eller Windows-dator bredvid Ollama. Installera den från mappen THEaiBrain i THEsmartHome-repot och fyll i adressen och token som den skriver ut.",
+        "description": "THEsmartHomes assistent skickar varje fråga vidare till en av de två assistenterna du väljer här, med rollen för personen eller rummet frågan kom från. Välj \"THEsmartHome\" som konversationsagent i den röstassistent som dina Satellite1 använder (Inställningar → Röstassistenter).\n\nFörslagen kommer från THEaiBrain. THEsmartHome hittar den själv (på en dator i huset eller som app i Home Assistant); adress och token nedan behövs bara om du vill skriva in den för hand. Röstprofilerna och väckningsordet ligger kvar i THEaiBrain oavsett vilken AI som skriver förslagen.",
         "data": {
-          "agent": "AI-agent",
-          "agent_no_control": "AI-agent utan hemstyrning",
+          "agent": "Assistent som styr hemmet",
+          "agent_no_control": "Konversationsassistent",
           "brain_url": "THEaiBrain (adress)",
           "brain_token": "Token",
           "suggestions": "Förslag på panelerna",
           "speak_suggestions": "Säg nya förslag i rum där någon är",
           "quiet_start": "Tyst från (timme)",
           "quiet_end": "Tyst till (timme)",
-          "voice_id": "Känn igen vem som pratar"
+          "voice_id": "Känn igen vem som pratar",
+          "suggest_ai": "Vem skriver förslagen",
+          "ai_task": "AI-uppgift för förslagen"
         },
         "data_description": {
-          "agent": "Till exempel en Ollama-konversationsagent med AI-verktyget Enhetsstyrning.",
-          "agent_no_control": "Används av en Satellite1 som inte får styra huset. En agent utan AI-verktyg.",
-          "brain_url": "Till exempel http://192.168.1.20:8765. Tomt: inga förslag.",
+          "agent": "Svarar och gör det som personer som får styra huset ber om: ljus, värme, musik. En lokal agent (Ollama med AI-verktyget Enhetsstyrning) eller en molnagent (OpenAI, Google, Anthropic) med hemstyrning påslagen.",
+          "agent_no_control": "Pratar bara: svarar på frågor men styr ingenting. Används för barn och gäster, och av en Satellite1 som inte får styra huset. En agent utan AI-verktyg.",
+          "brain_url": "Behövs bara för hand, till exempel http://192.168.1.20:8765.",
           "brain_token": "Lämna tomt för att behålla token du angav tidigare.",
           "speak_suggestions": "Spelas i rummets takhögtalare. Av: förslagen visas bara på panelerna.",
           "quiet_start": "Inga nya förslag mellan dessa timmar.",
-          "voice_id": "Varje persons egen roll, var hen än är. THEsmartHome ställer in röstassistenterna av sig självt: deras tal till text (Whisper) sköter fortfarande orden."
+          "voice_id": "Varje persons egen roll, var hen än är. THEsmartHome ställer in röstassistenterna av sig självt: deras tal till text (Whisper) sköter fortfarande orden.",
+          "suggest_ai": "THEaiBrain: Ollama på THEaiBrains dator, ingenting lämnar huset. Home Assistants AI-uppgift: en molnagent som ChatGPT skriver dem; THEaiBrain bestämmer fortfarande när och vad som får föreslås.",
+          "ai_task": "Tomt: den som är vald under Inställningar → System → Allmänt."
         }
       },
       "role": {
@@ -602,6 +606,12 @@
         "room": "Rummets takhögtalare",
         "speaker": "En högtalare jag väljer",
         "satellite": "Satellite1:s egen högtalare"
+      }
+    },
+    "suggest_ai": {
+      "options": {
+        "brain": "THEaiBrain (lokalt, Ollama)",
+        "home_assistant": "Home Assistants AI-uppgift (till exempel en molnagent)"
       }
     }
   },

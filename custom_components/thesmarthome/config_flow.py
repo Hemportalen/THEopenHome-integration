@@ -76,7 +76,7 @@ from .const import (
     TITLE,
     WEATHER_UNIQUE_ID,
 )
-from .const import CONF_VOICE_ID
+from .const import AI_BRAIN, AI_HOME_ASSISTANT, CONF_AI_TASK, CONF_SUGGEST_AI, CONF_VOICE_ID
 from . import brain_link, new_owner, roles, satellite1, speakers, voice_id, wakeword, weather_station
 
 CONF_PERSON_ENTITY = "person"
@@ -828,7 +828,7 @@ class TheSmartHomeOptionsFlow(OptionsFlow):
         )
 
     async def async_step_assistant(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The AI agents THEsmartHome's assistant passes questions on to, and the brain on the Mac Studio."""
+        """The two assistants THEsmartHome passes questions on to, and who writes THEaiBrain's suggestions."""
         options = self.config_entry.options
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -852,6 +852,8 @@ class TheSmartHomeOptionsFlow(OptionsFlow):
                         CONF_QUIET_START: int(user_input.get(CONF_QUIET_START, 23)),
                         CONF_QUIET_END: int(user_input.get(CONF_QUIET_END, 6)),
                         CONF_VOICE_ID: user_input.get(CONF_VOICE_ID, True),
+                        CONF_SUGGEST_AI: user_input.get(CONF_SUGGEST_AI, AI_BRAIN),
+                        CONF_AI_TASK: user_input.get(CONF_AI_TASK),
                     }
                 )
                 if url:
@@ -871,6 +873,14 @@ class TheSmartHomeOptionsFlow(OptionsFlow):
                     ),
                     vol.Optional(CONF_BRAIN_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
                     vol.Required(CONF_SUGGESTIONS, default=options.get(CONF_SUGGESTIONS, True)): BooleanSelector(),
+                    vol.Required(CONF_SUGGEST_AI, default=options.get(CONF_SUGGEST_AI, AI_BRAIN)): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[AI_BRAIN, AI_HOME_ASSISTANT], translation_key=CONF_SUGGEST_AI, mode=SelectSelectorMode.LIST
+                        )
+                    ),
+                    vol.Optional(CONF_AI_TASK, description=_suggest(options.get(CONF_AI_TASK))): EntitySelector(
+                        EntitySelectorConfig(domain="ai_task")
+                    ),
                     vol.Required(CONF_SPEAK_SUGGESTIONS, default=options.get(CONF_SPEAK_SUGGESTIONS, False)): BooleanSelector(),
                     vol.Required(CONF_QUIET_START, default=options.get(CONF_QUIET_START, 23)): hour,
                     vol.Required(CONF_QUIET_END, default=options.get(CONF_QUIET_END, 6)): hour,
