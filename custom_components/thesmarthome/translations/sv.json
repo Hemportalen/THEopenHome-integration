@@ -389,11 +389,11 @@
       },
       "assistant": {
         "title": "Husets AI",
-        "description": "Välj \"THEsmartHome\" som konversationsagent i den assistent som dina Satellite1 använder (Inställningar → Röstassistenter). Den skickar varje fråga vidare till AI:n du väljer här, med rollen för rummet frågan kom från.\n\nFörslagen kommer från THEsmartHomes hjärna på Mac Studio, bredvid Ollama. Installera den med brain/macos/install.sh och fyll i adressen och token som den skriver ut.",
+        "description": "Välj \"THEsmartHome\" som konversationsagent i den assistent som dina Satellite1 använder (Inställningar → Röstassistenter). Den skickar varje fråga vidare till AI:n du väljer här, med rollen för rummet frågan kom från.\n\nFörslagen kommer från THEaiBrain, THEsmartHomes AI-hjärna på en Mac- eller Windows-dator bredvid Ollama. Installera den från mappen THEaiBrain i THEsmartHome-repot och fyll i adressen och token som den skriver ut.",
         "data": {
           "agent": "AI-agent",
           "agent_no_control": "AI-agent utan hemstyrning",
-          "brain_url": "Hjärnan på Mac Studio (adress)",
+          "brain_url": "THEaiBrain (adress)",
           "brain_token": "Token",
           "suggestions": "Förslag på panelerna",
           "speak_suggestions": "Säg nya förslag i rum där någon är",
@@ -472,14 +472,14 @@
       },
       "new_owner": {
         "title": "Ny ägare",
-        "description": "Glömmer alla röstprofiler och personers roller, och det huset har lärt sig (historik, vanor, förslag) på Mac Studio. Huset lär sig sedan av de nya ägarna, från och med nu. För hela ägarbytet (personer, telefoner, bilar, huskod, konton) använder du Admin › Ny ägare på en väggskärm. Det går inte att ångra.",
+        "description": "Glömmer alla röstprofiler och personers roller, och det huset har lärt sig (historik, vanor, förslag) på THEaiBrains dator. Huset lär sig sedan av de nya ägarna, från och med nu. För hela ägarbytet (personer, telefoner, bilar, huskod, konton) använder du Admin › Ny ägare på en väggskärm. Det går inte att ångra.",
         "data": {
           "confirm": "Ja, glöm de tidigare ägarna"
         }
       },
       "wake_word": {
         "title": "Spela in Hej huset",
-        "description": "Ställ dig vid en Satellite1. Den ber dig säga Hej huset ungefär 20 gånger (vanligt, tyst, snabbt och från ett par steg bort) och sedan några ord som inte är det. Det tar ungefär tre minuter. Gör det en gång för varje person i hushållet.\n\nInspelat hittills: {recorded}\n\nInspelningarna stannar på Mac Studio, i {folder}. Importera den mappen i väckningsordstränaren (Samples) och lägg till de här under Phrases to reject: {reject}.",
+        "description": "Ställ dig vid en Satellite1. Den ber dig säga Hej huset ungefär 20 gånger (vanligt, tyst, snabbt och från ett par steg bort) och sedan några ord som inte är det. Det tar ungefär tre minuter. Gör det en gång för varje person i hushållet.\n\nInspelat hittills: {recorded}\n\nInspelningarna stannar på THEaiBrains dator, i {folder}. Importera den mappen i väckningsordstränaren (Samples) och lägg till de här under Phrases to reject: {reject}.",
         "data": {
           "person": "Vem som pratar",
           "satellite": "Satellite1",
@@ -497,12 +497,12 @@
       "satellite1_offline": "Satellite1 är inte ansluten till Home Assistant. Kontrollera att den är igång och tillagd i ESPHome.",
       "presence_on_panel": "Ställ in Everything Presence Pro på en väggpanel under Admin › Enheter. Där ritar du rummet och zonerna och ställer in resten med fingret.",
       "nothing_changed": "Inget ändrades.",
-      "brain_offline": "Hjärnan på Mac Studio svarar inte, så inget glömdes.",
-      "wake_word_needs_brain": "Inspelning av Hej huset kräver hjärnan på Mac Studio och Känn igen vem som pratar. Slå på dem under Assistent.",
-      "brain_unreachable": "Hjärnan på Mac Studio svarar inte.",
-      "wake_word_deleted": "Inspelningarna av Hej huset är raderade från Mac Studio.",
-      "wake_word_too_few": "Bara {positive} inspelningar av Hej huset från {name} kom fram till Mac Studio. Kontrollera att Satellite1 använder röstassistenten med THEsmartHome som tal till text och försök igen.",
-      "wake_word_recorded": "Tack {name}. {positive} inspelningar av Hej huset och {negative} av andra ord är sparade på Mac Studio."
+      "brain_offline": "THEaiBrain svarar inte, så inget glömdes.",
+      "wake_word_needs_brain": "Inspelning av Hej huset kräver THEaiBrain och Känn igen vem som pratar. Slå på dem under Assistent.",
+      "brain_unreachable": "THEaiBrain svarar inte.",
+      "wake_word_deleted": "Inspelningarna av Hej huset är raderade från THEaiBrains dator.",
+      "wake_word_too_few": "Bara {positive} inspelningar av Hej huset från {name} kom fram till THEaiBrain. Kontrollera att Satellite1 använder röstassistenten med THEsmartHome som tal till text och försök igen.",
+      "wake_word_recorded": "Tack {name}. {positive} inspelningar av Hej huset och {negative} av andra ord är sparade hos THEaiBrain."
     },
     "error": {
       "speaker_missing": "Välj en högtalare.",
@@ -855,7 +855,7 @@
     },
     "optimize_wake_word": {
       "name": "Optimera väckningsordet",
-      "description": "Bygg en ny version av ”Hej huset” av allas inspelningar på Mac Studio och installera den på alla Satellite1.",
+      "description": "Bygg en ny version av ”Hej huset” av allas inspelningar på THEaiBrains dator och installera den på alla Satellite1.",
       "fields": {
         "when": {
           "name": "När",

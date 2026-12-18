@@ -389,11 +389,11 @@
       },
       "assistant": {
         "title": "The house AI",
-        "description": "Choose \"THEsmartHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.\n\nSuggestions come from THEsmartHome's brain on the Mac Studio, next to Ollama. Install it with brain/macos/install.sh and enter the address and token it prints.",
+        "description": "Choose \"THEsmartHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.\n\nSuggestions come from THEaiBrain, THEsmartHome's AI brain on a Mac or Windows computer next to Ollama. Install it from the THEaiBrain folder in the THEsmartHome repository and enter the address and token it prints.",
         "data": {
           "agent": "AI agent",
           "agent_no_control": "AI agent without home control",
-          "brain_url": "Brain on the Mac Studio (address)",
+          "brain_url": "THEaiBrain (address)",
           "brain_token": "Token",
           "suggestions": "Suggestions on the panels",
           "speak_suggestions": "Say new suggestions in rooms where someone is",
@@ -472,14 +472,14 @@
       },
       "new_owner": {
         "title": "New owner",
-        "description": "Forgets every voice profile and every person's role, and what the house has learned (history, habits, suggestions) on the Mac Studio. The house then learns from the new owners, from now on. For the whole handover (people, phones, cars, house code, accounts), use Admin › New owner on a wall panel. It cannot be undone.",
+        "description": "Forgets every voice profile and every person's role, and what the house has learned (history, habits, suggestions) on THEaiBrain's computer. The house then learns from the new owners, from now on. For the whole handover (people, phones, cars, house code, accounts), use Admin › New owner on a wall panel. It cannot be undone.",
         "data": {
           "confirm": "Yes, forget the previous owners"
         }
       },
       "wake_word": {
         "title": "Record Hej huset",
-        "description": "Stand at a Satellite1. It asks you to say Hej huset about 20 times (normally, quietly, quickly, a few steps away) and then a few words that are not it. It takes about three minutes. Do it once per person in the household.\n\nRecorded so far: {recorded}\n\nThe recordings stay on the Mac Studio, in {folder}. Import that folder in the wake word trainer (Samples), and add these to Phrases to reject: {reject}.",
+        "description": "Stand at a Satellite1. It asks you to say Hej huset about 20 times (normally, quietly, quickly, a few steps away) and then a few words that are not it. It takes about three minutes. Do it once per person in the household.\n\nRecorded so far: {recorded}\n\nThe recordings stay on THEaiBrain's computer, in {folder}. Import that folder in the wake word trainer (Samples), and add these to Phrases to reject: {reject}.",
         "data": {
           "person": "Who is speaking",
           "satellite": "Satellite1",
@@ -497,12 +497,12 @@
       "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome.",
       "presence_on_panel": "Set up the Everything Presence Pro on a wall panel, under Admin › Devices: draw the room, its zones and the rest by touch there.",
       "nothing_changed": "Nothing was changed.",
-      "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten.",
-      "wake_word_needs_brain": "Recording Hej huset needs the brain on the Mac Studio and Recognise who is speaking. Turn them on under Assistant.",
-      "brain_unreachable": "The brain on the Mac Studio does not answer.",
-      "wake_word_deleted": "The recordings of Hej huset have been deleted from the Mac Studio.",
-      "wake_word_too_few": "Only {positive} recordings of Hej huset from {name} reached the Mac Studio. Check that the Satellite1 uses the voice assistant with THEsmartHome as speech-to-text, and try again.",
-      "wake_word_recorded": "Thank you {name}. {positive} recordings of Hej huset and {negative} of other words are saved on the Mac Studio."
+      "brain_offline": "THEaiBrain does not answer, so nothing was forgotten.",
+      "wake_word_needs_brain": "Recording Hej huset needs THEaiBrain and Recognise who is speaking. Turn them on under Assistant.",
+      "brain_unreachable": "THEaiBrain does not answer.",
+      "wake_word_deleted": "The recordings of Hej huset have been deleted from THEaiBrain's computer.",
+      "wake_word_too_few": "Only {positive} recordings of Hej huset from {name} reached THEaiBrain. Check that the Satellite1 uses the voice assistant with THEsmartHome as speech-to-text, and try again.",
+      "wake_word_recorded": "Thank you {name}. {positive} recordings of Hej huset and {negative} of other words are saved by THEaiBrain."
     },
     "error": {
       "speaker_missing": "Choose a speaker.",
@@ -855,7 +855,7 @@
     },
     "optimize_wake_word": {
       "name": "Optimize the wake word",
-      "description": "Build a new version of Hej huset from everyone's recordings on the Mac Studio, and install it on the Satellite1s.",
+      "description": "Build a new version of Hej huset from everyone's recordings on THEaiBrain's computer, and install it on the Satellite1s.",
       "fields": {
         "when": {
           "name": "When",

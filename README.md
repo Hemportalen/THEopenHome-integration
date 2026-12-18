@@ -35,7 +35,7 @@ Up to version 0.13 this integration was called THEopenHome (domain `theopenhome`
 4. **Wall panels:** each panel shows an agent update (0.4.0). The update moves the panel to the new names by itself (folders, services, the Thread border router's data); until then it keeps working with the old ones.
 5. **THEwallSwitch** controllers with firmware from THEopenHome's time are still recognised; new firmware reports THEsmartHome.
 6. **THEtv:** the app was called Nova and is now THEtv, with a new app ID (`se.thesmarthome.thetv`). TVs with Nova keep working. Installing THEtv on a TV (from its card or with the installer) removes Nova; the TV then gets a new row, and the old one can be deleted.
-7. **The brain on the Mac Studio:** run `brain/macos/install.sh` again. It stops THEopenHome's brain and moves its history, recordings and token, so nothing changes in Home Assistant.
+7. **The brain:** it is now [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain) in the main repository. Run its installer on the Mac; it stops the old brain and moves its history, recordings and token, so nothing changes in Home Assistant.
 
 ## Modules
 
@@ -188,9 +188,9 @@ The zones are the firmware's polygon zones (`Polygon Zone 1–4`, `Polygon Exclu
 
 The panels' Home page shows one suggestion at a time, written by Ollama from the house's habits: "Nobody is in the kitchen and the light is on. Turn it off?" with **Do it** and **Not now**. Nothing happens without a yes.
 
-The work is done on the Mac Studio, next to Ollama, by THEsmartHome's **brain** ([brain/](brain/README.md)). Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion.
+The work is done next to Ollama by [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain), THEsmartHome's AI brain (on a Mac or Windows computer). Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion.
 
-1. Install the brain on the Mac: `brain/macos/install.sh`. It prints an address and a token.
+1. Install [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) on a Mac or Windows computer. Its installer prints an address and a token.
 2. **THEsmartHome → Configure → Assistant:** enter them. Choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
 
 - **Habits:** counted every night from the last four weeks, per room and weekday or weekend. The first time, Home Assistant sends the brain its history once, a day at a time.

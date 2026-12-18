@@ -158,7 +158,7 @@ class GetToKnow:
     async def start(self, name: str, area: str | None, satellite: str | None) -> dict[str, Any]:
         brain = _brain(self.hass)
         if brain is None:
-            raise HomeAssistantError("THEsmartHome's brain on the Mac Studio is not set up")
+            raise HomeAssistantError("THEaiBrain is not set up")
         if not name.strip():
             raise HomeAssistantError("Whose voice? The name is missing")
         satellite = satellite or satellite_for(self.hass, area)
@@ -206,7 +206,7 @@ class GetToKnow:
         brain = _brain(self.hass)
         self.hass.data[DOMAIN].pop(SESSION, None)
         if brain is None:
-            raise HomeAssistantError("THEsmartHome's brain on the Mac Studio is not set up")
+            raise HomeAssistantError("THEaiBrain is not set up")
         answer = await brain.request("POST", f"/session/{session.id}/commit")
         await brain.update_voice_issues()
         return {"ok": True, "phrases": answer.get("phrases", 0), "recordings": answer.get("recordings", 0)}
@@ -239,7 +239,7 @@ class WakeWordOptimizer:
     async def start(self, when: str) -> dict[str, Any]:
         brain = _brain(self.hass)
         if brain is None:
-            raise HomeAssistantError("THEsmartHome's brain on the Mac Studio is not set up")
+            raise HomeAssistantError("THEaiBrain is not set up")
         self.status = await brain.request("POST", "/wakeword/optimize", {"word": wakeword.WORD, "when": when})
         self._follow()
         self.changed()
