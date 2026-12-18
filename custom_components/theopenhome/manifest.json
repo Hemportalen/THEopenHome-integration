@@ -51,8 +51,8 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Hemportalen/THEopenHome-integration/issues",
   "requirements": [
-    "adb-shell[async]==0.4.4",
-    "asyncssh==2.23.1"
+    "adb-shell[async]>=0.4.4",
+    "asyncssh>=2.23.1"
   ],
   "version": "0.13.0",
   "zeroconf": [
