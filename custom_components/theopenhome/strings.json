@@ -10,7 +10,7 @@
         },
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
-          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+          "companions": "Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "add": {
@@ -49,7 +49,7 @@
         },
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
-          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+          "companions": "Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "pick": {
@@ -87,6 +87,164 @@
           "name": "Name",
           "area": "Room"
         }
+      },
+      "credentials": {
+        "title": "New panel found: {name}",
+        "description": "A Raspberry Pi called {name} was found at {host}. Enter the user name and password you set in Raspberry Pi Imager, and Home Assistant installs the panel software. The password is only used for that and is not stored.",
+        "data": {
+          "name": "Name",
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "panel_reconfigure": {
+        "title": "Install {name} again",
+        "description": "Use this after the panel got a new or re-flashed SSD. Enter its address and the user name and password from Raspberry Pi Imager. Home Assistant installs the panel software again; the panel's settings are kept. The password is only used for the installation and is not stored.",
+        "data": {
+          "host": "Host name or IP address",
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "panel": {
+        "title": "Add a wall panel",
+        "description": "Flash the panel's SSD with Raspberry Pi OS in Raspberry Pi Imager with SSH turned on, a user name, a password and a host name (Wi-Fi empty for PoE). Connect the panel and enter its address here. Home Assistant installs the panel software over the network; the password is only used for that and is not stored.",
+        "data": {
+          "host": "Host name or IP address",
+          "name": "Name",
+          "username": "User name (from Raspberry Pi Imager)",
+          "password": "Password"
+        }
+      },
+      "tv": {
+        "title": "Add a TV",
+        "description": "Install THEtv on the TV first. Then enter the TV's address (Settings > Network on the TV). TVs on the network are usually found by themselves.",
+        "data": {
+          "host": "Address of the TV"
+        }
+      },
+      "tv_pair": {
+        "title": "Connect THEtv {name}",
+        "description": "The TV ({host}) now shows a six-digit code. Type it here and choose the room the TV stands in. The TV gets its own login to Home Assistant; no password is typed on the TV.",
+        "data": {
+          "code": "Code on the TV",
+          "room": "Room"
+        }
+      },
+      "tv_power": {
+        "title": "Pair the power button of {name}",
+        "description": "So that Home Assistant can turn the TV on when it is off (for example when someone rings at the door), an IR transmitter learns the power button from the TV's own remote. The TV's brand does not matter.\n\nChoose the IR transmitter that sees the TV. The ones in the TV's room are listed first.",
+        "data": {
+          "emitter": "IR transmitter"
+        }
+      },
+      "tv_learn_ready": {
+        "title": "Get the TV's remote",
+        "description": "Hold the remote of {name} pointed at **{device}**. When you press Submit, you have 5 seconds to press the power button."
+      },
+      "tv_learn_failed": {
+        "title": "No signal",
+        "description": "No signal came from the remote within 5 seconds. Point the TV's remote at the IR device, closer, and try again.",
+        "menu_options": {
+          "tv_learn_ready": "Try again",
+          "tv_power": "Choose another IR transmitter",
+          "tv_finish": "Skip (do it later)"
+        }
+      },
+      "tv_check": {
+        "title": "Try the power button",
+        "description": "The power button of {name} is learned. Do you want to check that Home Assistant can turn the TV off and on?",
+        "menu_options": {
+          "tv_test": "Test on/off now (the TV turns off and back on after 10 seconds)",
+          "tv_finish": "Done",
+          "tv_power": "Learn again"
+        }
+      },
+      "tv_tested": {
+        "title": "Did it work?",
+        "description": "The TV was sent off and, ten seconds later, on. Did it turn off and start again?",
+        "menu_options": {
+          "tv_finish": "It worked",
+          "tv_test": "Test again",
+          "tv_power": "Try again (learn again or another IR transmitter)"
+        }
+      },
+      "tv_test_failed": {
+        "title": "Could not send",
+        "description": "Home Assistant could not send on/off. Check that the IR transmitter is available in Home Assistant.",
+        "menu_options": {
+          "tv_power": "Choose another IR transmitter",
+          "tv_test": "Test again",
+          "tv_finish": "Save anyway"
+        }
+      },
+      "panel_found": {
+        "title": "THEhomePanel found",
+        "description": "New wall panels have been found on the network. Press Submit to see all of them and install them."
+      },
+      "panel_pick": {
+        "title": "Choose wall panels",
+        "description": "{count} wall panels found and not installed yet. Choose the ones to install now. They are installed one after the other with the same login.",
+        "data": {
+          "panels": "Wall panels"
+        }
+      },
+      "credentials_many": {
+        "title": "Install {count} wall panels",
+        "description": "Installs {names}. Type the user name and password you chose in Raspberry Pi Imager (the same on every panel). The password is only used for the installation and is not stored.",
+        "data": {
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "tv_found": {
+        "title": "THEtv found",
+        "description": "New TVs with THEtv have been found on the network. Press Submit to see all of them. Each TV shows its own code, so they are paired one at a time."
+      },
+      "tv_pick": {
+        "title": "Choose TVs",
+        "description": "{count} TVs found and not added yet. Choose the ones to add now.",
+        "data": {
+          "tvs": "TVs"
+        }
+      },
+      "plain_tv_found": {
+        "title": "TV without THEtv",
+        "description": "One or more TVs on the network run their own home screen instead of THEtv. Press Submit to see which, and how to install THEtv."
+      },
+      "plain_tv_steps": {
+        "title": "Install THEtv",
+        "description": "These TVs do not run THEtv:\n\n{tvs}\n\nInstall THEtv on each of them:\n\n1. On the TV: Settings > System > About, press **Build** seven times. Then Developer options > turn on **USB debugging**.\n2. On a computer on the same network: download THEtv and start **Installera Nova** (Mac or Windows). It finds the TV by itself. Allow the computer on the TV when it asks.\n3. When THEtv starts on the TV, it shows up here as a THEtv card with a code to add it.\n\nInstructions and download: {url}\n\nSubmit: you are asked again in a week. Tick the TVs that should keep their own home screen, and you are never asked about them again.",
+        "data": {
+          "never": "Not on these TVs"
+        }
+      },
+      "plain_tv": {
+        "title": "Install THEtv",
+        "description": "Install THEtv straight from Home Assistant, or show the steps for the computer installer.",
+        "menu_options": {
+          "plain_tv_install": "Install from Home Assistant",
+          "plain_tv_steps": "Show the steps (computer)"
+        }
+      },
+      "plain_tv_install": {
+        "title": "Which TV?",
+        "description": "Choose the TV to install THEtv on.",
+        "data": {
+          "tv": "TV"
+        }
+      },
+      "plain_tv_result": {
+        "title": "THEtv was not installed",
+        "description": "THEtv could not be installed on {name}.\n\n{detail}\n\nPress Submit to try again."
+      },
+      "plain_tv_pair": {
+        "title": "Add THEtv {name}",
+        "description": "THEtv is installed. The TV now shows a six-digit code. Type it here and choose the room the TV is in. Next you pair the TV's power button.",
+        "data": {
+          "code": "The code on the TV",
+          "room": "Room"
+        }
       }
     },
     "abort": {
@@ -97,15 +255,43 @@
       "nothing_chosen": "No device was chosen.",
       "reconfigure_successful": "Saved.",
       "single_instance_allowed": "THEopenHome is already set up.",
-      "no_weather_station": "Home Assistant has no {brand} weather station yet. Add the station's integration and make sure it reports values, then try again."
+      "no_weather_station": "Home Assistant has no {brand} weather station yet. Add the station's integration and make sure it reports values, then try again.",
+      "install_failed": "The installation failed:\n\n{detail}",
+      "no_ha_url": "Home Assistant does not know its own local address. Set it under Settings → System → Network.",
+      "not_a_tv": "This is not a THEtv TV.",
+      "tv_cannot_connect": "Cannot reach the TV. Check that it is on and that THEtv is installed.",
+      "tv_power_saved": "The TV's power button is saved.",
+      "plain_tv_none": "There are no TVs without THEtv to ask about now.",
+      "plain_tv_later": "OK. You are asked again in a week about the TVs that still lack THEtv.",
+      "plain_tv_installed": "THEtv is installed on {name} and is now its home screen. A THEtv card shows up in a moment: add the TV there with the code it shows.",
+      "plain_tv_added": "THEtv {name} is added."
     },
     "flow_title": "{name}",
     "error": {
       "integration_missing": "The integration is not added yet.",
-      "no_weather_values": "No outdoor values (temperature, wind, rain, sun) were found on the chosen devices."
+      "no_weather_values": "No outdoor values (temperature, wind, rain, sun) were found on the chosen devices.",
+      "invalid_auth": "Wrong user name or password.",
+      "cannot_connect": "Cannot reach the panel over SSH. Check that it is on, connected and that SSH was turned on in Raspberry Pi Imager.",
+      "wrong_code": "That is not the code on the TV. Look at the TV and try again.",
+      "tv_cannot_connect": "Cannot reach the TV. Check that it is on and that THEtv is installed.",
+      "adb_refused": "The TV does not answer on ADB. Turn on USB debugging on the TV (Settings > System > Developer options). TVs that only have \"Wireless debugging\" with a pairing code need the computer installer.",
+      "adb_not_allowed": "The TV did not allow Home Assistant. Choose \"Always allow\" and OK when the TV asks \"Allow USB debugging?\".",
+      "adb_timeout": "Nobody answered the question on the TV in time. Try again and press OK on the TV.",
+      "not_android_tv": "This is not an Android TV or Google TV.",
+      "android_too_old": "THEtv needs Android 8 or later.",
+      "no_apk": "Nova.apk is missing. Update THEopenHome, or put Nova.apk in config/theopenhome/.",
+      "install_failed": "The installation failed.",
+      "no_receiver": "This IR device cannot listen, and there is no IR receiver in the house to learn the power button with."
     },
     "create_entry": {
-      "weather_station": "The weather station is added. The wall panels now show these values:\n\n{values}"
+      "weather_station": "The weather station is added. The wall panels now show these values:\n\n{values}",
+      "partly_installed": "Installed. These panels could not be installed and keep their card: {failed}."
+    },
+    "progress": {
+      "install": "Installing the panel software on {host}. This takes a few minutes; the panel restarts when it is done.",
+      "tv_learn": "Press the power button on the TV's remote now, pointed at {device} (5 seconds) …",
+      "tv_test": "Turning the TV off, and on again in ten seconds …",
+      "nova_install": "Installing THEtv on {name}. If the TV asks \"Allow USB debugging?\", choose \"Always allow\" and press OK with the remote. This takes about a minute."
     }
   },
   "options": {
@@ -119,7 +305,7 @@
         },
         "data_description": {
           "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
-          "companions": "THEhomeDisplay, Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+          "companions": "Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
         }
       },
       "ws_slots": {
@@ -483,6 +669,17 @@
     "companions_manual": {
       "title": "Add the ESPHome and Music Assistant apps yourself",
       "description": "Apps can only be installed by THEopenHome on Home Assistant OS. Install {apps} yourself (for example in Docker, see each project's documentation) and then add the Music Assistant integration under Settings > Devices & services."
+    },
+    "panels_restart": {
+      "title": "Restart to move the wall panels into THEopenHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "The wall panels and THEtv are now part of THEopenHome. After a restart they are listed under THEopenHome, with their rooms, names and settings, and THEhomeDisplay is gone. The panels keep working meanwhile. Restart Home Assistant now?"
+          }
+        }
+      }
     }
   },
   "entity": {
@@ -492,6 +689,24 @@
       },
       "wake_word": {
         "name": "Wake word"
+      },
+      "cpu_temperature": {
+        "name": "CPU temperature"
+      },
+      "booted": {
+        "name": "Started"
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "thread": {
+        "name": "Thread border router",
+        "state": {
+          "running": "Running",
+          "starting": "Starting",
+          "no_radio": "No Thread radio",
+          "no_firmware": "nRF52840 without OpenThread firmware"
+        }
       }
     },
     "button": {
@@ -500,11 +715,80 @@
       },
       "suggestion_dismiss": {
         "name": "Suggestion: Not now"
+      },
+      "restart": {
+        "name": "Restart"
+      },
+      "shutdown": {
+        "name": "Shut down"
+      },
+      "reload": {
+        "name": "Reload screen"
+      },
+      "tv_power_on": {
+        "name": "Turn on"
+      },
+      "tv_power_off": {
+        "name": "Turn off"
+      },
+      "tv_restore_home": {
+        "name": "Restore the TV (remove THEtv)"
       }
     },
     "stt": {
       "speech_to_text": {
         "name": "Speech-to-text with voice recognition"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "tv_screen": {
+        "name": "Screen"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
+    "select": {
+      "orientation": {
+        "name": "Orientation",
+        "state": {
+          "portrait": "Portrait",
+          "landscape": "Landscape"
+        }
+      },
+      "room": {
+        "name": "Room"
+      },
+      "layout": {
+        "name": "Layout",
+        "state": {
+          "standard": "Standard",
+          "entre": "Entrance",
+          "sovrum": "Bedroom"
+        }
+      }
+    },
+    "switch": {
+      "screen": {
+        "name": "Screen"
+      },
+      "bt_proxy": {
+        "name": "Bluetooth proxy"
+      }
+    },
+    "update": {
+      "agent": {
+        "name": "Panel agent"
+      }
+    },
+    "text": {
+      "bt_proxy_name": {
+        "name": "Bluetooth proxy name"
       }
     }
   },
@@ -566,6 +850,10 @@
     "new_owner": {
       "name": "New owner",
       "description": "Forget every voice, every person's role and what the house has learned, and start learning again from now on. Used by the wall panels' handover."
+    },
+    "new_house_code": {
+      "name": "New house code",
+      "description": "Makes a new one-time house code for the panels, for a forgotten code or a lost one-time code. The code is shown here, once. It unlocks Admin, and the panel then asks for a code of your own."
     }
   }
 }

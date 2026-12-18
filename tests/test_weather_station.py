@@ -113,6 +113,7 @@ async def test_add_ecowitt_station(hass: HomeAssistant) -> None:
     await _house(hass)
     device = _device(hass, "ecowitt", "GW2000", ECOWITT, "gw")
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"kind": "weather_station"})
     assert result["step_id"] == "weather"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"brand": "ecowitt"})
     assert result["step_id"] == "weather_station"
@@ -127,7 +128,7 @@ async def test_add_ecowitt_station(hass: HomeAssistant) -> None:
 
     # One station per house: it is not offered again.
     again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert again["reason"] == "no_devices_found"
+    assert "weather_station" not in [o["value"] for o in again["data_schema"].schema["kind"].config["options"]]
 
     # Removed: the labels go too.
     entry = next(e for e in hass.config_entries.async_entries(DOMAIN) if e.data.get("kind") == "weather_station")
@@ -139,6 +140,7 @@ async def test_add_ecowitt_station(hass: HomeAssistant) -> None:
 async def test_brand_integration_missing(hass: HomeAssistant) -> None:
     await _house(hass)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"kind": "weather_station"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"brand": "netatmo"})
     assert result["step_id"] == "weather_integration"
     assert "domain=netatmo" in result["description_placeholders"]["link"]

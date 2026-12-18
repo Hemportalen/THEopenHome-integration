@@ -9,10 +9,16 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .brain_link import SIGNAL_SUGGESTION
+from .devices import entry_kind
+from .panels import button as panel_button
+from .panels.const import PANEL_KINDS
 from .sensor import house_device, link
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
+    if entry_kind(entry) in PANEL_KINDS:
+        await panel_button.async_setup_entry(hass, entry, add)
+        return
     add([AnswerButton(entry, "accept"), AnswerButton(entry, "dismiss")])
 
 

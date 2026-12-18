@@ -7,7 +7,8 @@ secrets.yaml is needed.
 
 There is one config entry for the house (the packages and modules) and one
 per THEopenHome device (see devices.py), each with its own row and
-Reconfigure under Settings > Devices & services > THEopenHome.
+Reconfigure under Settings > Devices & services > THEopenHome. The wall
+panels (THEhomePanel) and THEtv are devices too; their code is in panels/.
 """
 
 from __future__ import annotations
@@ -57,7 +58,9 @@ from .const import (
     REQUIRED_MODULES,
     SERVICE_ANSWER,
 )
-from . import panel_api
+from . import panel_api, panels
+from .panels import migrate as panels_migrate
+from .panels.const import PANEL_KINDS
 from .installer import SyncResult, restore_backup, sync
 from .timers import Timers
 from .devices import async_apply_name_and_area, async_link_device, device_for_mac, entry_kind
@@ -83,6 +86,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _async_start_manager(hass, entry)
     if entry_kind(entry) == KIND_HOUSE:
         return await _async_setup_house(hass, entry)
+    if entry_kind(entry) in PANEL_KINDS:
+        return await panels.async_setup_panel_entry(hass, entry)
     return await _async_setup_device(hass, entry)
 
 
@@ -109,6 +114,8 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _ensure_labels(hass, modules)
     _update_issues(hass, result)
+    # Panels and TVs from THEhomeDisplay, the integration they had before, become THEopenHome's.
+    await panels_migrate.async_migrate(hass)
     await _async_move_wallswitch_settings(hass, entry)
 
     hass.data[DOMAIN][entry.entry_id] = {"modules": modules, "brain_options": _brain_options(entry)}
@@ -209,8 +216,10 @@ def _apply_once(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry. Only the house has a platform: the assistant."""
+    """Unload a config entry: the house (the assistant), a panel or a THEtv."""
     if entry_kind(entry) == KIND_HOUSE and not await hass.config_entries.async_unload_platforms(entry, HOUSE_PLATFORMS):
+        return False
+    if entry_kind(entry) in PANEL_KINDS and not await panels.async_unload_panel_entry(hass, entry):
         return False
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     _stop_manager(hass, entry)
@@ -292,6 +301,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     if entry_kind(entry) == KIND_WEATHER:
         weather_station.async_clear(hass)
+    if entry_kind(entry) in PANEL_KINDS:
+        await panels.async_remove_panel_entry(hass, entry)
     if entry_kind(entry) != KIND_HOUSE:
         return
     for issue in (ISSUE_RESTART, ISSUE_SECRETS, ISSUE_CONFIG, ISSUE_INVALID):

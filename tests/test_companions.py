@@ -77,34 +77,6 @@ def test_newer_integration_left_alone(tmp_path: Path) -> None:
     assert not result.changed and (dst / "mine.txt").exists()
 
 
-def test_payload_carries_the_panels() -> None:
-    with zipfile.ZipFile(PAYLOAD_DIR / "integrations/theopenhome_panels.zip") as zf:
-        manifest = json.loads(zf.read("manifest.json"))
-        names = zf.namelist()
-    assert manifest["domain"] == "theopenhome_panels"
-    assert "frontend/index.html" in names
-    # Nova.apk, so THEtv can be installed from Home Assistant.
-    assert "nova/Nova.apk" in names
-    assert not any("__pycache__" in n for n in names)
-
-
-async def test_house_installs_panels_only_with_the_option(hass: HomeAssistant, no_companions) -> None:
-    config = Path(hass.config.config_dir)
-    (config / "configuration.yaml").write_text("homeassistant:\n  name: Home\n")
-    entry = MockConfigEntry(domain=DOMAIN, options={CONF_MODULES: ["panels"], CONF_COMPANIONS: False})
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    assert not (config / "custom_components/theopenhome_panels").exists()
-    no_companions.assert_not_called()
-
-    hass.config_entries.async_update_entry(entry, options={CONF_MODULES: ["panels"], CONF_COMPANIONS: True})
-    await hass.async_block_till_done()
-    assert (config / "custom_components/theopenhome_panels/manifest.json").exists()
-    no_companions.assert_called_once()
-    assert ir.async_get(hass).async_get_issue(DOMAIN, "restart_required") is not None
-
-
 # --- Met.no and the apps ------------------------------------------------------------
 
 

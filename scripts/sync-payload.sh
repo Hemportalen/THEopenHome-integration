@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Copy the shareable THEopenHome configuration from the main repository into the
 # integration's payload. Only folders and files owned by THEopenHome are copied.
-# The wall panels' integration is built and packed as payload/integrations/theopenhome_panels.zip,
-# which THEopenHome copies into custom_components when it is missing or older.
+# The wall panels' parts that are built in the main repository (the panel UI, the installer, the
+# agent, and THEtv's Nova.apk) are copied into custom_components/theopenhome/panels/.
 set -euo pipefail
 repo="${1:?usage: sync-payload.sh /path/to/THEopenHome}"
 src="$repo/Home Assistant/config"
@@ -19,12 +19,35 @@ for d in packages/theopenhome themes/theopenhome blueprints/automation/theopenho
 done
 cp secrets.example.yaml "$dst/"
 
-panels="$repo/Wall Panels/Panels/home-assistant"
-if [ -d "$panels" ] && [ "${SKIP_PANELS:-}" != 1 ]; then
-  [ "${SKIP_PANELS_BUILD:-}" = 1 ] || "$panels/scripts/sync.sh"
+# The wall panels: the UI (app/, built), what Home Assistant installs on a panel (install.sh and
+# agent/, with checksums for the agent's self-update) and Nova.apk (THEtv), into panels/.
+#   SKIP_PANELS=1 none of it, SKIP_PANELS_BUILD=1 the UI as already built, SKIP_NOVA=1 no Nova.apk.
+panels="$repo/Wall Panels/Panels"
+cc="$(dirname "$dst")/panels"
+if [ -d "$panels/app" ] && [ "${SKIP_PANELS:-}" != 1 ]; then
+  [ "${SKIP_PANELS_BUILD:-}" = 1 ] || (cd "$panels/app" && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+  rm -rf "$cc/frontend" "$cc/panel_files"
+  cp -r "$panels/app/dist" "$cc/frontend"
+  mkdir -p "$cc/panel_files/agent"
+  cp "$panels/install.sh" "$cc/panel_files/install.sh"
+  cp "$panels/agent/theopenhome_panel_agent.py" "$panels/agent/rotate.sh" "$panels/agent/touch.sh" "$panels/agent/otbr.sh" \
+     "$panels/agent/theopenhome-panel-agent.service" "$panels/agent/theopenhome-kiosk.service" \
+     "$panels/agent/theopenhome-otbr.service" "$panels/agent/99-theopenhome-thread.rules" \
+     "$cc/panel_files/agent/"
+  python3 - "$cc/panel_files/agent" "$panels/agent/theopenhome_panel_agent.py" <<'PY'
+import hashlib, json, pathlib, re, sys
+d = pathlib.Path(sys.argv[1])
+version = re.search(r'^VERSION = "([^"]+)"', pathlib.Path(sys.argv[2]).read_text(), re.M).group(1)
+files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(d.iterdir()) if p.name != "manifest.json"}
+(d / "manifest.json").write_text(json.dumps({"version": version, "files": files}, indent=2) + "\n")
+print("agent", version, len(files), "files")
+PY
+  grep -q "AGENT_VERSION = \"$(sed -n 's/^VERSION = "\(.*\)".*/\1/p' "$panels/agent/theopenhome_panel_agent.py")\"" "$cc/const.py" \
+    || { echo "AGENT_VERSION in panels/const.py does not match the agent's VERSION" >&2; exit 1; }
+
   # Nova.apk (THEtv), so THEtv can be installed from Home Assistant: $NOVA_APK, or else the
-  # newest THEtv release (tag thetv-v*) of THEopenHome, fetched with gh. SKIP_NOVA=1: none.
-  nova="$panels/custom_components/theopenhome_panels/nova"
+  # newest THEtv release (tag thetv-v*) of THEopenHome, fetched with gh.
+  nova="$cc/nova"
   if [ "${SKIP_NOVA:-}" != 1 ]; then
     rm -rf "$nova"; mkdir -p "$nova"
     if [ -n "${NOVA_APK:-}" ]; then
@@ -39,21 +62,5 @@ if [ -d "$panels" ] && [ "${SKIP_PANELS:-}" != 1 ]; then
       rm -rf "$tmp"
     fi
   fi
-  mkdir -p "$dst/integrations"
-  (cd "$panels/custom_components/theopenhome_panels" && \
-    python3 - "$dst/integrations/theopenhome_panels.zip" <<'PY'
-import os, sys, zipfile
-with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as zf:
-    for root, dirs, files in os.walk("."):
-        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
-        for name in sorted(files):
-            path = os.path.join(root, name)
-            info = zipfile.ZipInfo(os.path.normpath(path), (2020, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            with open(path, "rb") as f:
-                zf.writestr(info, f.read())
-PY
-  )
 fi
 echo "Synced $repo -> $dst"
