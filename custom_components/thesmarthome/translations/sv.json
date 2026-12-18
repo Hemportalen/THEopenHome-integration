@@ -444,7 +444,7 @@
         }
       },
       "init": {
-        "title": "{name}",
+        "title": "Inställningar",
         "description": "Vad vill du ändra?",
         "menu_options": {
           "modules": "Moduler (paket som installeras)",

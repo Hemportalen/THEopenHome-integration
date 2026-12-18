@@ -444,7 +444,7 @@
         }
       },
       "init": {
-        "title": "{name}",
+        "title": "Settings",
         "description": "What do you want to change?",
         "menu_options": {
           "modules": "Modules (packages that are installed)",

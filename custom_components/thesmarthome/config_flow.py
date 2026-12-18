@@ -808,9 +808,7 @@ class TheSmartHomeOptionsFlow(OptionsFlow):
             options = ["role", "reply", "satellite1"]
         else:
             options = ["modules", "assistant", "people", "wake_word", "new_owner"]
-        return self.async_show_menu(
-            step_id="init", menu_options=options, description_placeholders={"name": self.config_entry.title}
-        )
+        return self.async_show_menu(step_id="init", menu_options=options)
 
     # ------------------------------------------------------------ The house AI
 
