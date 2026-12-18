@@ -139,7 +139,13 @@ async def _async_setup_house(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await voice_id.async_sync_pipelines(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     if with_companions:
-        entry.async_on_unload(async_at_started(hass, lambda _hass: _start_companions(hass, entry)))
+
+        @callback
+        def _at_started(_hass: HomeAssistant) -> None:
+            # A plain lambda would be run in a worker thread, away from the event loop.
+            _start_companions(hass, entry)
+
+        entry.async_on_unload(async_at_started(hass, _at_started))
     return True
 
 
