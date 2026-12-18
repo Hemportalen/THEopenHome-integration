@@ -249,6 +249,10 @@
       "move": {
         "title": "Flytta THEopenHome till THEsmartHome",
         "description": "THEopenHome heter nu THEsmartHome. Här finns THEopenHome med {count} rader (huset och dess enheter), och allt flyttas över: inställningar, moduler, enheter, entiteter med namn, rum och historik, etiketter, röstassistenten och väggpanelerna och TV:arna. ID:n med theopenhome får thesmarthome, även i dina egna automationer, skript, scener, kontrollpaneler och secrets.yaml (varje fil säkerhetskopieras först som *.theopenhome-backup). THEopenHome tas bort. Efter flytten behöver Home Assistant startas om."
+      },
+      "hassio_confirm": {
+        "title": "THEaiBrain",
+        "description": "Appen THEaiBrain körs i Home Assistant. Vill du använda den som husets hjärna? Den lär sig hushållets vanor, och AI-uppgiften som är vald i Home Assistant (till exempel ChatGPT) skriver förslagen, så det tunga arbetet görs i molnet.\n\nHjärna som används nu: {current}"
       }
     },
     "abort": {
@@ -269,7 +273,9 @@
       "plain_tv_later": "OK. Du får frågan igen om en vecka för de TV-apparater som fortfarande saknar THEtv.",
       "plain_tv_installed": "THEtv är installerat på {name} och är nu dess hemskärm. Ett THEtv-kort dyker upp strax: lägg till TV:n där med koden som den visar.",
       "plain_tv_added": "THEtv {name} är tillagd.",
-      "renamed": "THEopenHome är flyttat till THEsmartHome ({count} rader). Starta om Home Assistant när reparationen ber om det. Väggpanelerna flyttar sig själva när deras agent uppdateras."
+      "renamed": "THEopenHome är flyttat till THEsmartHome ({count} rader). Starta om Home Assistant när reparationen ber om det. Väggpanelerna flyttar sig själva när deras agent uppdateras.",
+      "house_first": "Lägg till THEsmartHome först. THEaiBrain erbjuds igen nästa gång appen startar.",
+      "brain_added": "THEsmartHome använder nu appen THEaiBrain."
     },
     "flow_title": "{name}",
     "error": {
@@ -286,7 +292,8 @@
       "android_too_old": "THEtv kräver Android 8 eller senare.",
       "no_apk": "THEtv.apk saknas. Uppdatera THEsmartHome, eller lägg THEtv.apk i config/thesmarthome/.",
       "install_failed": "Installationen misslyckades.",
-      "no_receiver": "Den här IR-enheten kan inte lyssna, och det finns ingen IR-mottagare i huset att lära in AV/PÅ med."
+      "no_receiver": "Den här IR-enheten kan inte lyssna, och det finns ingen IR-mottagare i huset att lära in AV/PÅ med.",
+      "invalid_token": "THEaiBrain godtar inte token. Starta om appen och försök igen."
     },
     "create_entry": {
       "weather_station": "Väderstationen är tillagd. Väggpanelerna visar nu de här värdena:\n\n{values}",
