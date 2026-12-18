@@ -15,8 +15,8 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.theopenhome import get_to_know
-from custom_components.theopenhome.const import DOMAIN
+from custom_components.thesmarthome import get_to_know
+from custom_components.thesmarthome.const import DOMAIN
 
 from .test_brain_link import OPTIONS, URL, _setup, brain
 
@@ -38,7 +38,7 @@ def _satellite(hass: HomeAssistant, name: str, area: str | None) -> str:
 
 
 async def _speech_to_text(hass: HomeAssistant, entry):
-    """THEopenHome's speech-to-text, with Whisper inside it."""
+    """THEsmartHome's speech-to-text, with Whisper inside it."""
     inner = MagicMock()
     inner.supported_languages = ["sv"]
 
@@ -72,7 +72,7 @@ async def test_getting_to_know_lisa(hass: HomeAssistant, aioclient_mock: Aiohttp
     asked: list[str] = []
 
     async def ask(call: ServiceCall):
-        """The Satellite1 listens; what it hears goes through THEopenHome's speech-to-text."""
+        """The Satellite1 listens; what it hears goes through THEsmartHome's speech-to-text."""
         asked.append(call.data["entity_id"])
         assert "question" not in call.data
 
@@ -87,7 +87,7 @@ async def test_getting_to_know_lisa(hass: HomeAssistant, aioclient_mock: Aiohttp
     async def step(**data):
         return await hass.services.async_call(DOMAIN, "get_to_know", data, blocking=True, return_response=True)
 
-    with patch("custom_components.theopenhome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
+    with patch("custom_components.thesmarthome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
         started = await step(step="start", name="Lisa", area="kok")
         assert started["satellite"] == kitchen
         session = started["session"]
@@ -137,7 +137,7 @@ async def test_optimising_the_wake_word(hass: HomeAssistant, aioclient_mock: Aio
     aioclient_mock.post(f"{URL}/wakeword/optimize", json={"state": "running", "when": "now", "progress": 0.0, "remaining": 693})
     await hass.services.async_call(DOMAIN, "optimize_wake_word", {"when": "now"}, blocking=True, return_response=True)
     await hass.async_block_till_done()
-    state = hass.states.get("sensor.theopenhome_wake_word")
+    state = hass.states.get("sensor.thesmarthome_wake_word")
     assert state.state == "running" and state.attributes["remaining"] == 693
 
     aioclient_mock.clear_requests()
@@ -155,10 +155,10 @@ async def test_optimising_the_wake_word(hass: HomeAssistant, aioclient_mock: Aio
     hass.services.async_register("update", "install", install)
     await get_to_know.optimizer(hass)._poll()
     await hass.async_block_till_done()
-    folder = Path(hass.config.config_dir) / "esphome" / "theopenhome" / "wake-words"
+    folder = Path(hass.config.config_dir) / "esphome" / "thesmarthome" / "wake-words"
     assert (folder / "hej_huset.tflite").read_bytes() == b"model"
     assert installed == ["update.satellite_kok_firmware"]
-    state = hass.states.get("sensor.theopenhome_wake_word")
+    state = hass.states.get("sensor.thesmarthome_wake_word")
     assert state.state == "done" and state.attributes["version"] == 2
 
 
@@ -179,5 +179,5 @@ async def test_a_new_version_waits_for_the_night(hass: HomeAssistant, aioclient_
         await hass.async_block_till_done()
         assert tracker.install_at is not None and tracker.install_at.hour == 3
         install.assert_not_called()
-        state = hass.states.get("sensor.theopenhome_wake_word")
+        state = hass.states.get("sensor.thesmarthome_wake_word")
         assert state.attributes["install_at"].startswith(tracker.install_at.date().isoformat())

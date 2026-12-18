@@ -1,0 +1,13 @@
+{
+  "version": "0.4.0",
+  "files": {
+    "99-thesmarthome-thread.rules": "37a245c54070987ea74ea9228812c9dcf4a01e8017c5dda7b445c1a78e73efd8",
+    "otbr.sh": "0f709cf0b5cfc5d6fd54d36bba0724fde009643c0dd7dbbad53f625a86c83ad3",
+    "rotate.sh": "ac7db67063ebeb313693e8f3507a4f7de5adf6bdd92ef5cfb5fb35012c187624",
+    "thesmarthome-kiosk.service": "e864ab04eaac6de43958a59f905c646c772a5545f896b79044e55287bd1e8bd1",
+    "thesmarthome-otbr.service": "b3c4aefa7d9e9068848e167cea99c6a679c9df2f050f27d059d6b6e8664873c2",
+    "thesmarthome-panel-agent.service": "66952c717e1a9dd377c28fb4df1b69b3607516970bf344905d5881c0e467ce17",
+    "thesmarthome_panel_agent.py": "94a24f72b9d0782f2085f996d11bf49822b748890c21b2a51af55de6f51510fc",
+    "touch.sh": "b35ed16e54334cb43ac523d3e79f578954fcbc3bc0d1137c00fe99610ff020d1"
+  }
+}

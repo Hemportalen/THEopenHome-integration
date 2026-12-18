@@ -1,4 +1,4 @@
-"""Tests for THEopenHome devices: one entry per device, one card per type, moved settings."""
+"""Tests for THEsmartHome devices: one entry per device, one card per type, moved settings."""
 
 from ipaddress import ip_address
 from pathlib import Path
@@ -12,12 +12,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
+from custom_components.thesmarthome.const import CONF_MODULES, DOMAIN
 
-ESPHOME_ADD = "custom_components.theopenhome.config_flow.async_add_to_esphome"
+ESPHOME_ADD = "custom_components.thesmarthome.config_flow.async_add_to_esphome"
 
 
-def _zeroconf(mac: str, host: str, project: str = "THEopenHome.THEwallSwitch") -> ZeroconfServiceInfo:
+def _zeroconf(mac: str, host: str, project: str = "THEsmartHome.THEwallSwitch") -> ZeroconfServiceInfo:
     return ZeroconfServiceInfo(
         ip_address=ip_address(host),
         ip_addresses=[ip_address(host)],
@@ -104,7 +104,7 @@ async def test_name_and_room_go_to_the_device(hass: HomeAssistant) -> None:
         config_entry_id=esphome.entry_id,
         identifiers={("esphome", "x")},
         connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:01")},
-        manufacturer="THEopenHome",
+        manufacturer="THEsmartHome",
         model="THEwallSwitch",
         name="wallswitch-01",
     )
@@ -142,7 +142,7 @@ async def test_other_esphome_devices_are_ignored(hass: HomeAssistant) -> None:
 async def test_old_firmware_name_is_found(hass: HomeAssistant) -> None:
     await _house(hass)
     result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_zeroconf("aabbccddee01", "192.168.1.21", "THEopenHome.Wall Switch")
+        DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_zeroconf("aabbccddee01", "192.168.1.21", "THEsmartHome.Wall Switch")
     )
     assert result["step_id"] == "found"
 
@@ -155,7 +155,7 @@ async def test_add_by_hand_lists_esphome_devices(hass: HomeAssistant) -> None:
         config_entry_id=esphome.entry_id,
         identifiers={("esphome", "x")},
         connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:07")},
-        manufacturer="THEopenHome",
+        manufacturer="THEsmartHome",
         model="THEwallSwitch",
         name="wallswitch-07",
     )
@@ -188,7 +188,7 @@ async def test_settings_move_from_the_house_entry(hass: HomeAssistant) -> None:
         config_entry_id=esphome.entry_id,
         identifiers={("esphome", "ctrl")},
         connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:01")},
-        manufacturer="THEopenHome",
+        manufacturer="THEsmartHome",
         model="Wall Switch",
         name="Wall Switch a1b2c3",
     )
@@ -213,7 +213,7 @@ async def test_reconfigure_device(hass: HomeAssistant) -> None:
         config_entry_id=esphome.entry_id,
         identifiers={("esphome", "x")},
         connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:01")},
-        manufacturer="THEopenHome",
+        manufacturer="THEsmartHome",
         model="THEwallSwitch",
         name="wallswitch-01",
     )

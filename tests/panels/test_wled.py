@@ -11,7 +11,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 
 @pytest.fixture

@@ -13,9 +13,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
-from custom_components.theopenhome.panels.const import DATA_HOUSE, DOMAIN, ENTRY_DOMAIN
-from custom_components.theopenhome.panels.house import build_house
-from custom_components.theopenhome.panels.tvs import DATA_TVS, TvManager
+from custom_components.thesmarthome.panels.const import DATA_HOUSE, DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.house import build_house
+from custom_components.thesmarthome.panels.tvs import DATA_TVS, TvManager
 
 
 def _fake_infrared(sent: list[tuple[str, list[int]]], listeners: dict[str, Any]) -> types.ModuleType:
@@ -101,7 +101,7 @@ async def test_sleeping_tv_is_woken_for_the_doorbell(hass: HomeAssistant) -> Non
         assert pushed[-1]["wake"]["kind"] == "bell"
 
         # The camera went away: turned off again, with the off code (not the same as on).
-        with patch("custom_components.theopenhome.panels.tvs.asyncio.sleep"):
+        with patch("custom_components.thesmarthome.panels.tvs.asyncio.sleep"):
             await tvs.done("tv1")
         assert len(sent) == 2 and sent[1][1] != sent[0][1]
         assert tvs.public("tv1")["wake"] is None
@@ -168,7 +168,7 @@ async def test_learning_gives_up_after_five_seconds(hass: HomeAssistant) -> None
 
         setattr(comps, "infrared", sys.modules["homeassistant.components.infrared"])
         tvs.set("tv1", {"emitter": "infrared.vardagsrum_ir"})
-        with patch("custom_components.theopenhome.panels.tvs.LEARN_SECONDS", 0.01):
+        with patch("custom_components.thesmarthome.panels.tvs.LEARN_SECONDS", 0.01):
             assert await tvs.learn("tv1") is False
         assert listeners == {} and tvs.public("tv1")["code"] is None
         delattr(comps, "infrared")
@@ -189,6 +189,6 @@ async def test_google_tv_paired_earlier_is_turned_on_over_the_network(hass: Home
     hass.states.async_set("binary_sensor.vardagsrum_narvaro", "on", {"device_class": "occupancy"})
     await _ring(hass, 5)
     assert [c.data["entity_id"] for c in on] == ["remote.vardagsrum_tv"]
-    with patch("custom_components.theopenhome.panels.tvs.asyncio.sleep"):
+    with patch("custom_components.thesmarthome.panels.tvs.asyncio.sleep"):
         await tvs.done("tv1")
     assert [c.data["entity_id"] for c in off] == ["remote.vardagsrum_tv"]

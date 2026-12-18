@@ -9,13 +9,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels.house import build_house, entity_ids
+from custom_components.thesmarthome.panels.house import build_house, entity_ids
 
 
 async def test_build_house(hass: HomeAssistant) -> None:
     areas = ar.async_get(hass)
     kok = areas.async_create("Kök")
-    entre = areas.async_create("Entré", labels={"theopenhome_wet_room"})
+    entre = areas.async_create("Entré", labels={"thesmarthome_wet_room"})
     ent = er.async_get(hass)
     devs = dr.async_get(hass)
     cfg = MockConfigEntry(domain="demo")
@@ -35,11 +35,11 @@ async def test_build_house(hass: HomeAssistant) -> None:
     ent.async_get_or_create("alarm_control_panel", "alarmo", "a1", suggested_object_id="alarmo")
     ent.async_get_or_create("cover", "demo", "g1", suggested_object_id="gate", original_device_class="gate")
     ent.async_get_or_create("light", "demo", "t1", suggested_object_id="terrace")
-    ent.async_update_entity("light.terrace", area_id=kok.id, labels={"theopenhome_garden"})
+    ent.async_update_entity("light.terrace", area_id=kok.id, labels={"thesmarthome_garden"})
     # Diagnostic and disabled entities are left out.
     ent.async_get_or_create("sensor", "demo", "d1", suggested_object_id="cpu", entity_category=EntityCategory.DIAGNOSTIC)
-    # A THEopenHome package sensor, found by its unique ID.
-    ent.async_get_or_create("sensor", "template", "theopenhome_outdoor_temperature", suggested_object_id="ute")
+    # A THEsmartHome package sensor, found by its unique ID.
+    ent.async_get_or_create("sensor", "template", "thesmarthome_outdoor_temperature", suggested_object_id="ute")
 
     model = build_house(hass)
     rooms = {r["name"]: r for r in model["rooms"]}
@@ -145,13 +145,13 @@ async def test_dreame_vacuum_parts(hass: HomeAssistant) -> None:
 
 
 async def test_station_labels(hass: HomeAssistant) -> None:
-    """A station of any brand, labelled by THEopenHome: the labels win over Ecowitt's keys."""
+    """A station of any brand, labelled by THEsmartHome: the labels win over Ecowitt's keys."""
     ent = er.async_get(hass)
     ent.async_get_or_create("sensor", "ecowitt", "GW2000-tempf", suggested_object_id="gw_tempf")
     ent.async_get_or_create("sensor", "netatmo", "out-temp", suggested_object_id="netatmo_ute")
-    ent.async_update_entity("sensor.netatmo_ute", labels={"theopenhome_station_temperature"})
+    ent.async_update_entity("sensor.netatmo_ute", labels={"thesmarthome_station_temperature"})
     ent.async_get_or_create("sensor", "netatmo", "wind", suggested_object_id="netatmo_vind")
-    ent.async_update_entity("sensor.netatmo_vind", labels={"theopenhome_station_wind"})
+    ent.async_update_entity("sensor.netatmo_vind", labels={"thesmarthome_station_wind"})
     house = build_house(hass)["house"]
     assert house["ecowitt_temperature"][0] == "sensor.netatmo_ute"
     assert house["ecowitt_wind"] == ["sensor.netatmo_vind"]

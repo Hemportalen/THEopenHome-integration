@@ -1,4 +1,4 @@
-"""What the wall panels do with THEopenHome: add a Satellite1, its settings, and a person's role."""
+"""What the wall panels do with THEsmartHome: add a Satellite1, its settings, and a person's role."""
 
 from unittest.mock import patch
 
@@ -9,9 +9,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
-from custom_components.theopenhome import roles
-from custom_components.theopenhome.const import DOMAIN
-from custom_components.theopenhome.panel_api import DATA_PANEL_API, PanelApi, PanelApiError
+from custom_components.thesmarthome import roles
+from custom_components.thesmarthome.const import DOMAIN
+from custom_components.thesmarthome.panel_api import DATA_PANEL_API, PanelApi, PanelApiError
 
 from .test_devices import _house, _zeroconf
 
@@ -47,7 +47,7 @@ async def test_new_satellite1_added_from_a_panel(hass: HomeAssistant) -> None:
         _esphome_device(hass, info["mac"])
         return True
 
-    with patch("custom_components.theopenhome.panel_api.async_add_to_esphome", side_effect=esphome):
+    with patch("custom_components.thesmarthome.panel_api.async_add_to_esphome", side_effect=esphome):
         entry_id = await api.add("aa:bb:cc:dd:ee:11", "Lisas rum", kok.id)
         await hass.async_block_till_done()
     entry = hass.config_entries.async_get_entry(entry_id)
@@ -185,7 +185,7 @@ async def test_wallswitch_and_its_modules_from_a_panel(hass: HomeAssistant) -> N
 async def test_everything_presence_pro_from_a_panel(hass: HomeAssistant) -> None:
     from homeassistant.config_entries import SOURCE_ZEROCONF  # noqa: PLC0415
 
-    from custom_components.theopenhome import presence  # noqa: PLC0415
+    from custom_components.thesmarthome import presence  # noqa: PLC0415
 
     await _house(hass)
     vardagsrum = ar.async_get(hass).async_create("Vardagsrum")
@@ -209,7 +209,7 @@ async def test_everything_presence_pro_from_a_panel(hass: HomeAssistant) -> None
         )
         return True
 
-    with patch("custom_components.theopenhome.panel_api.async_add_to_esphome", side_effect=add_to_esphome):
+    with patch("custom_components.thesmarthome.panel_api.async_add_to_esphome", side_effect=add_to_esphome):
         entry_id = await api.add("aa:bb:cc:dd:ee:21", "Vardagsrummet", vardagsrum.id, "presence_pro")
         await hass.async_block_till_done()
     assert api.found("presence_pro") == []
@@ -287,7 +287,7 @@ async def test_everything_presence_pro_from_a_panel(hass: HomeAssistant) -> None
 
 
 def test_presence_polygons() -> None:
-    from custom_components.theopenhome import presence  # noqa: PLC0415
+    from custom_components.thesmarthome import presence  # noqa: PLC0415
 
     assert presence.parse_polygon("1:2;3:4;x:5") == [[1, 2], [3, 4]]
     assert presence.parse_polygon("") == []

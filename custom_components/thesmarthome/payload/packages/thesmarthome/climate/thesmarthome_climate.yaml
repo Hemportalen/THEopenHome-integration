@@ -1,0 +1,460 @@
+# THEsmartHome – Climate
+#
+# Floor heating per room and ventilation for the whole house.
+#
+# Floor heating
+# - Every climate entity in an area is a room thermostat, unless it has the label
+#   thesmarthome_manual. Nothing has to be named here.
+# - Planned hardware: a valve controller such as Voltlog's Tasmota ESP32 floor heating
+#   valve controller (10 channels, one thermal actuator per channel). It only opens
+#   and closes valves; it has no thermostat. Each channel shows up in Home Assistant
+#   as a switch through the Tasmota integration. Per room, create a Generic thermostat
+#   helper (Settings → Devices & services → Helpers → Generic thermostat):
+#     heater       the room's valve channel (a switch group if the room has several loops)
+#     sensor       the room's temperature sensor
+#     tolerances   0.3 °C cold and hot, minimum cycle 10 minutes (actuators are slow)
+#   and assign the thermostat to the room's area. This package then controls it.
+# - Switches with the label thesmarthome_floor_heating_pump (circulation pump, or the
+#   heat pump's floor heating demand) are on while any room calls for heat, and off
+#   5 minutes after the last valve closes.
+# - The target follows the house mode (core): comfort when home, comfort minus the
+#   night setback at night, the away temperature when away, the vacation temperature
+#   on vacation.
+# - A window open in a room for 2 minutes turns that room's heating off. It comes back
+#   when the window is closed. Windows are binary sensors with device class window.
+# - A room can be warmer or cooler than the rest of the house with
+#   script.thesmarthome_climate_room_offset. Offsets are kept in
+#   sensor.thesmarthome_climate_offsets and survive restarts.
+#
+# Ventilation
+# - Fans with the label thesmarthome_ventilation (for example the FTX unit).
+# - Speed by mode: auto (normal, boost when a wet room is humid), boost, away, off.
+# - Wet rooms are areas with the label thesmarthome_wet_room. Their humidity sensors
+#   start a boost above the threshold, which ends 10 minutes after the humidity is
+#   back below. The Everything Presence One's own humidity sensor is never used; any
+#   other sensor with device class humidity in the room works.
+#
+# Pause all automatic climate control with input_boolean.thesmarthome_climate_paused.
+
+input_boolean:
+  thesmarthome_climate_paused:
+    name: "THEsmartHome climate paused"
+    icon: mdi:thermostat-off
+
+input_number:
+  thesmarthome_climate_comfort:
+    name: "THEsmartHome comfort temperature"
+    icon: mdi:home-thermometer
+    min: 15
+    max: 28
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  thesmarthome_climate_night_setback:
+    name: "THEsmartHome night setback"
+    icon: mdi:thermometer-chevron-down
+    min: 0
+    max: 5
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  thesmarthome_climate_away:
+    name: "THEsmartHome away temperature"
+    icon: mdi:home-export-outline
+    min: 10
+    max: 25
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  thesmarthome_climate_vacation:
+    name: "THEsmartHome vacation temperature"
+    icon: mdi:airplane
+    min: 7
+    max: 25
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  thesmarthome_ventilation_normal:
+    name: "THEsmartHome ventilation normal"
+    icon: mdi:fan
+    min: 0
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  thesmarthome_ventilation_boost:
+    name: "THEsmartHome ventilation boost"
+    icon: mdi:fan-chevron-up
+    min: 0
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  thesmarthome_ventilation_away:
+    name: "THEsmartHome ventilation away"
+    icon: mdi:fan-chevron-down
+    min: 0
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  thesmarthome_ventilation_humidity_threshold:
+    name: "THEsmartHome ventilation boost above"
+    icon: mdi:water-percent
+    min: 40
+    max: 95
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+
+input_select:
+  thesmarthome_ventilation_mode:
+    name: "THEsmartHome ventilation mode"
+    icon: mdi:hvac
+    options:
+      - auto
+      - boost
+      - away
+      - "off"
+
+template:
+  # Per room temperature offsets, set with script.thesmarthome_climate_room_offset.
+  - triggers:
+      - trigger: event
+        event_type: thesmarthome_climate_offset
+    sensor:
+      - name: "THEsmartHome climate offsets"
+        unique_id: thesmarthome_climate_offsets
+        icon: mdi:tune-variant
+        state: "{{ (this.attributes.offsets | default({})).keys() | list | count }}"
+        attributes:
+          offsets: >
+            {%- set o = dict(this.attributes.offsets | default({})) -%}
+            {%- set area = trigger.event.data.area -%}
+            {%- set value = trigger.event.data.offset | float(0) -%}
+            {%- set ns = namespace(out={}) -%}
+            {%- for k, v in o.items() if k != area -%}{%- set ns.out = dict(ns.out, **{k: v}) -%}{%- endfor -%}
+            {%- if value != 0 -%}{%- set ns.out = dict(ns.out, **{area: value}) -%}{%- endif -%}
+            {{ ns.out }}
+
+  - sensor:
+      # The target for the house right now, before per room offsets.
+      - name: "THEsmartHome climate target"
+        unique_id: thesmarthome_climate_target
+        icon: mdi:thermometer-auto
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state: >
+          {%- set mode = states('input_select.thesmarthome_house_mode') -%}
+          {%- set comfort = states('input_number.thesmarthome_climate_comfort') | float(21) -%}
+          {%- if mode == 'night' -%}
+            {{ comfort - states('input_number.thesmarthome_climate_night_setback') | float(1) }}
+          {%- elif mode == 'away' -%}
+            {{ states('input_number.thesmarthome_climate_away') | float(18) }}
+          {%- elif mode == 'vacation' -%}
+            {{ states('input_number.thesmarthome_climate_vacation') | float(16) }}
+          {%- else -%}
+            {{ comfort }}
+          {%- endif -%}
+
+      # Rooms with a window open right now.
+      - name: "THEsmartHome open windows"
+        unique_id: thesmarthome_open_windows
+        icon: mdi:window-open-variant
+        state: >
+          {{ states.binary_sensor | selectattr('state', 'eq', 'on')
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'window') | list | count }}
+        attributes:
+          areas: >
+            {%- set ns = namespace(areas=[]) -%}
+            {%- for s in states.binary_sensor
+                if s.state == 'on' and s.attributes.device_class == 'window' and area_id(s.entity_id) -%}
+              {%- set ns.areas = ns.areas + [area_id(s.entity_id)] -%}
+            {%- endfor -%}
+            {{ ns.areas | unique | sort | list }}
+
+      # Highest humidity in a wet room.
+      - name: "THEsmartHome wet room humidity"
+        unique_id: thesmarthome_wet_room_humidity
+        icon: mdi:water-percent
+        unit_of_measurement: "%"
+        device_class: humidity
+        state: >
+          {%- set ns = namespace(values=[]) -%}
+          {%- for area in label_areas('thesmarthome_wet_room') -%}
+            {%- for s in states.sensor | selectattr('entity_id', 'in', area_entities(area))
+                if s.attributes.device_class == 'humidity' and is_number(s.state)
+                and not s.entity_id.startswith('sensor.ep1_')
+                and 'Everything Presence' not in (device_attr(s.entity_id, 'model') or '') -%}
+              {%- set ns.values = ns.values + [s.state | float] -%}
+            {%- endfor -%}
+          {%- endfor -%}
+          {{ ns.values | max if ns.values | count > 0 else none }}
+        availability: "{{ label_areas('thesmarthome_wet_room') | count > 0 }}"
+
+  - binary_sensor:
+      # Any room thermostat calling for heat.
+      - name: "THEsmartHome floor heating demand"
+        unique_id: thesmarthome_floor_heating_demand
+        icon: mdi:heating-coil
+        device_class: heat
+        state: >
+          {{ states.climate | selectattr('attributes.hvac_action', 'defined')
+             | selectattr('attributes.hvac_action', 'eq', 'heating') | list | count > 0 }}
+        delay_off:
+          minutes: 5
+
+      - name: "THEsmartHome ventilation humid"
+        unique_id: thesmarthome_ventilation_humid
+        icon: mdi:water-alert
+        state: >
+          {%- set h = states('sensor.thesmarthome_wet_room_humidity') | float(0) -%}
+          {%- set limit = states('input_number.thesmarthome_ventilation_humidity_threshold') | float(70) -%}
+          {{ h > limit or (this.state == 'on' and h > limit - 5) }}
+        delay_off:
+          minutes: 10
+
+script:
+  thesmarthome_climate_room_offset:
+    alias: "THEsmartHome – Rumstemperatur"
+    description: Sets a room's floor heating a number of degrees above or below the house target. 0 removes it.
+    mode: queued
+    fields:
+      area:
+        name: Room
+        required: true
+        selector:
+          area:
+      offset:
+        name: Offset
+        required: true
+        default: 0
+        selector:
+          number:
+            min: -5
+            max: 5
+            step: 0.5
+            unit_of_measurement: "°C"
+    sequence:
+      - event: thesmarthome_climate_offset
+        event_data:
+          area: "{{ area }}"
+          offset: "{{ offset }}"
+      - delay:
+          seconds: 1
+      - event: thesmarthome_climate_refresh
+
+automation:
+  - id: thesmarthome_climate_defaults
+    alias: "THEsmartHome – Klimat: standardvärden"
+    description: Sets the climate helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'climate' not in (state_attr('sensor.thesmarthome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 3
+      - repeat:
+          for_each:
+            - { entity: input_number.thesmarthome_climate_comfort, value: 21 }
+            - { entity: input_number.thesmarthome_climate_night_setback, value: 1 }
+            - { entity: input_number.thesmarthome_climate_away, value: 18 }
+            - { entity: input_number.thesmarthome_climate_vacation, value: 16 }
+            - { entity: input_number.thesmarthome_ventilation_normal, value: 40 }
+            - { entity: input_number.thesmarthome_ventilation_boost, value: 90 }
+            - { entity: input_number.thesmarthome_ventilation_away, value: 20 }
+            - { entity: input_number.thesmarthome_ventilation_humidity_threshold, value: 70 }
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                value: "{{ repeat.item.value }}"
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.thesmarthome_ventilation_mode
+        data:
+          option: auto
+      - event: thesmarthome_defaults_applied
+        event_data:
+          package: climate
+
+  - id: thesmarthome_climate_floor_heating
+    alias: "THEsmartHome – Golvvärme"
+    description: Sets every room's floor heating to the house target plus the room's offset. Rooms with an open window are left off.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: sensor.thesmarthome_climate_target
+        not_to: [unknown, unavailable]
+      - trigger: state
+        entity_id: sensor.thesmarthome_climate_offsets
+        attribute: offsets
+      - trigger: event
+        event_type: thesmarthome_climate_refresh
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        hours: "/1"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.thesmarthome_climate_paused
+        state: "off"
+    actions:
+      - delay:
+          seconds: 5
+      - variables:
+          target: "{{ states('sensor.thesmarthome_climate_target') | float(21) }}"
+          offsets: "{{ state_attr('sensor.thesmarthome_climate_offsets', 'offsets') or {} }}"
+          open_areas: "{{ state_attr('sensor.thesmarthome_open_windows', 'areas') or [] }}"
+          thermostats: >
+            {%- set manual = label_entities('thesmarthome_manual') | list -%}
+            {%- set ns = namespace(out=[]) -%}
+            {%- for c in states.climate if area_id(c.entity_id) and c.entity_id not in manual -%}
+              {%- set ns.out = ns.out + [c.entity_id] -%}
+            {%- endfor -%}
+            {{ ns.out }}
+      - repeat:
+          for_each: "{{ thermostats }}"
+          sequence:
+            - variables:
+                area: "{{ area_id(repeat.item) }}"
+                want: "{{ target + (offsets.get(area, 0) | float(0)) }}"
+            - if: >
+                {{ area not in open_areas
+                   and not is_state(repeat.item, 'off')
+                   and state_attr(repeat.item, 'temperature') | float(0) != want }}
+              then:
+                - action: climate.set_temperature
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item }}"
+                  data:
+                    temperature: "{{ want }}"
+
+  - id: thesmarthome_climate_windows
+    alias: "THEsmartHome – Golvvärme av vid öppet fönster"
+    description: A window open for 2 minutes turns the room's heating off. Closing it turns the heating back on.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.thesmarthome_open_windows
+        attribute: areas
+        for:
+          minutes: 2
+    conditions:
+      - condition: state
+        entity_id: input_boolean.thesmarthome_climate_paused
+        state: "off"
+      - "{{ trigger.from_state is not none and trigger.to_state is not none }}"
+    actions:
+      - variables:
+          before: "{{ trigger.from_state.attributes.areas | default([]) | list }}"
+          after: "{{ trigger.to_state.attributes.areas | default([]) | list }}"
+          opened: "{{ after | reject('in', before) | list }}"
+          closed: "{{ before | reject('in', after) | list }}"
+          manual: "{{ label_entities('thesmarthome_manual') | list }}"
+      - repeat:
+          for_each: "{{ opened }}"
+          sequence:
+            - variables:
+                thermostats: "{{ area_entities(repeat.item) | select('match', 'climate\\.') | reject('in', manual) | reject('is_state', 'off') | list }}"
+            - if: "{{ thermostats | count > 0 }}"
+              then:
+                - action: climate.set_hvac_mode
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ thermostats }}"
+                  data:
+                    hvac_mode: "off"
+      - repeat:
+          for_each: "{{ closed }}"
+          sequence:
+            - variables:
+                thermostats: "{{ area_entities(repeat.item) | select('match', 'climate\\.') | reject('in', manual) | select('is_state', 'off') | list }}"
+            - if: "{{ thermostats | count > 0 }}"
+              then:
+                - action: climate.set_hvac_mode
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ thermostats }}"
+                  data:
+                    hvac_mode: heat
+      - if: "{{ closed | count > 0 }}"
+        then:
+          - event: thesmarthome_climate_refresh
+
+  - id: thesmarthome_climate_ventilation
+    alias: "THEsmartHome – Ventilation"
+    description: Sets the ventilation speed from the mode, the house mode and the humidity in wet rooms.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_select.thesmarthome_ventilation_mode
+          - input_select.thesmarthome_house_mode
+          - binary_sensor.thesmarthome_ventilation_humid
+          - input_number.thesmarthome_ventilation_normal
+          - input_number.thesmarthome_ventilation_boost
+          - input_number.thesmarthome_ventilation_away
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.thesmarthome_climate_paused
+        state: "off"
+    actions:
+      - variables:
+          fans: "{{ label_entities('thesmarthome_ventilation') | select('match', 'fan\\.') | list }}"
+          mode: "{{ states('input_select.thesmarthome_ventilation_mode') }}"
+          house: "{{ states('input_select.thesmarthome_house_mode') }}"
+          level: >
+            {%- if mode == 'off' -%}off
+            {%- elif mode == 'boost' or (mode == 'auto' and is_state('binary_sensor.thesmarthome_ventilation_humid', 'on')) -%}boost
+            {%- elif mode == 'away' or (mode == 'auto' and house in ['away', 'vacation']) -%}away
+            {%- else -%}normal
+            {%- endif -%}
+      - condition: template
+        value_template: "{{ fans | count > 0 }}"
+      - if: "{{ level == 'off' }}"
+        then:
+          - action: fan.turn_off
+            continue_on_error: true
+            target:
+              entity_id: "{{ fans }}"
+        else:
+          - action: fan.set_percentage
+            continue_on_error: true
+            target:
+              entity_id: "{{ fans }}"
+            data:
+              percentage: "{{ states('input_number.thesmarthome_ventilation_' ~ level) | int(40) }}"
+
+  - id: thesmarthome_climate_floor_heating_pump
+    alias: "THEsmartHome – Golvvärmepump"
+    description: The floor heating pump runs while any room calls for heat.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.thesmarthome_floor_heating_demand
+        not_to: [unknown, unavailable]
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          pumps: "{{ label_entities('thesmarthome_floor_heating_pump') | select('match', '(switch|input_boolean)\\.') | list }}"
+      - condition: template
+        value_template: "{{ pumps | count > 0 }}"
+      - if:
+          - condition: state
+            entity_id: binary_sensor.thesmarthome_floor_heating_demand
+            state: "on"
+        then:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: "{{ pumps }}"
+        else:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ pumps }}"

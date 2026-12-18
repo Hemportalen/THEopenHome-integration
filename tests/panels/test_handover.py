@@ -9,7 +9,7 @@ from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, MockModule, MockUser, mock_integration
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 
 @pytest.fixture
@@ -165,7 +165,7 @@ async def test_the_panel_cannot_start_handover_mode_itself(hass: HomeAssistant, 
     assert not (await ws.receive_json())["success"]
 
 
-async def test_new_owner_in_theopenhome_is_called(
+async def test_new_owner_in_thesmarthome_is_called(
     hass: HomeAssistant, house: dict[str, Any], backups: list, hass_ws_client: Any, hass_read_only_access_token: str
 ) -> None:
     calls: list[ServiceCall] = []
@@ -173,7 +173,7 @@ async def test_new_owner_in_theopenhome_is_called(
     async def new_owner(call: ServiceCall) -> None:
         calls.append(call)
 
-    hass.services.async_register("theopenhome", "new_owner", new_owner)
+    hass.services.async_register("thesmarthome", "new_owner", new_owner)
     ws = await _unlocked(hass, hass_ws_client, hass_read_only_access_token, "4321")
     await ws.send_json({"id": 2, "type": f"{DOMAIN}/admin/handover_start", "code": "4321"})
     assert (await ws.receive_json())["success"]

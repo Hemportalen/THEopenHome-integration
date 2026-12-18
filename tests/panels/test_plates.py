@@ -7,9 +7,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
-from custom_components.theopenhome.panels.const import DATA_HOUSE, DATA_STORE, DOMAIN, ENTRY_DOMAIN
-from custom_components.theopenhome.panels.house import build_house
-from custom_components.theopenhome.panels.plates import EVENT_PLATE, recent
+from custom_components.thesmarthome.panels.const import DATA_HOUSE, DATA_STORE, DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.house import build_house
+from custom_components.thesmarthome.panels.plates import EVENT_PLATE, recent
 
 
 async def test_plate_read_by_camera(hass: HomeAssistant) -> None:

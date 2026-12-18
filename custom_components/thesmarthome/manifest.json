@@ -1,0 +1,92 @@
+{
+  "domain": "thesmarthome",
+  "name": "THEsmartHome",
+  "after_dependencies": [
+    "assist_pipeline",
+    "esphome",
+    "hassio",
+    "mqtt",
+    "person",
+    "recorder",
+    "stt"
+  ],
+  "codeowners": [
+    "@Hemportalen"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "conversation",
+    "http",
+    "repairs",
+    "websocket_api"
+  ],
+  "dhcp": [
+    {
+      "hostname": "*panel*",
+      "macaddress": "2CCF67*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "D83ADD*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "88A29E*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "DCA632*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "E45F01*"
+    },
+    {
+      "hostname": "*panel*",
+      "macaddress": "28CDC1*"
+    }
+  ],
+  "documentation": "https://github.com/Hemportalen/THEsmartHome-integration",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Hemportalen/THEsmartHome-integration/issues",
+  "requirements": [
+    "adb-shell[async]>=0.4.4",
+    "asyncssh>=2.23.1"
+  ],
+  "version": "0.14.0",
+  "zeroconf": [
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "thesmarthome.*"
+      }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "theopenhome.*"
+      }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "futureproofhomes.satellite1"
+      }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "everythingsmarttechnology.everything presence pro"
+      }
+    },
+    {
+      "type": "_esphomelib._tcp.local.",
+      "properties": {
+        "project_name": "everything smart technology.everything presence pro"
+      }
+    },
+    "_thetv._tcp.local.",
+    "_androidtvremote2._tcp.local."
+  ]
+}

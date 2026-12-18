@@ -1,4 +1,4 @@
-"""Panels and TVs from THEhomeDisplay move into THEopenHome by themselves (see panels/migrate.py)."""
+"""Panels and TVs from THEhomeDisplay move into THEsmartHome by themselves (see panels/migrate.py)."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.const import CONF_COMPANIONS, CONF_MODULES
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.const import CONF_COMPANIONS, CONF_MODULES
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 OLD = "theopenhome_panels"
 
@@ -78,7 +78,7 @@ async def test_panels_and_tvs_move_on_the_second_start(
     assert await hass.config_entries.async_setup(house.entry_id)
     await hass.async_block_till_done()
 
-    # The old entries are gone; THEopenHome has one per panel and TV, with the same data.
+    # The old entries are gone; THEsmartHome has one per panel and TV, with the same data.
     assert hass.config_entries.async_entries(OLD) == []
     moved = {e.unique_id: e for e in hass.config_entries.async_entries(ENTRY_DOMAIN) if e.unique_id != house.unique_id}
     assert set(moved) == {"panel-entre", "tv-ab12"}
@@ -88,7 +88,7 @@ async def test_panels_and_tvs_move_on_the_second_start(
     assert tv.data == old["tv"].data
     assert panel.state.recoverable and tv.state.recoverable
 
-    # Same devices (room and name kept), now THEopenHome's.
+    # Same devices (room and name kept), now THEsmartHome's.
     devices = dr.async_get(hass)
     panel_device = devices.async_get_device(identifiers={(DOMAIN, "panel-entre")})
     assert panel_device.config_entries == {panel.entry_id}
@@ -103,7 +103,7 @@ async def test_panels_and_tvs_move_on_the_second_start(
     assert not [e for e in entities.entities.values() if e.platform == OLD]
 
     assert entities.async_get("button.tv_pa").platform == ENTRY_DOMAIN
-    assert hass.states.get("switch.min_hallskarm") is not None  # set up by THEopenHome now
+    assert hass.states.get("switch.min_hallskarm") is not None  # set up by THEsmartHome now
 
     # The TV keeps its login, the panels their settings.
     assert hass.auth.async_get_refresh_token(old["token"].id) is not None

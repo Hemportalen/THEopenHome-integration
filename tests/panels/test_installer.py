@@ -7,7 +7,7 @@ import json
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels.installer import agent_config, mqtt_settings, panel_id_from_host
+from custom_components.thesmarthome.panels.installer import agent_config, mqtt_settings, panel_id_from_host
 
 
 def test_panel_id_from_host() -> None:

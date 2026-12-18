@@ -1,7 +1,7 @@
 """A Satellite1 and the assistant's roles from a wall panel (touch only, not an administrator),
 and writing with the phone through the QR code.
 
-THEopenHome does the work (its panel_api); here a fake stands in for it.
+THEsmartHome does the work (its panel_api); here a fake stands in for it.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 
 class PanelApiError(Exception):
@@ -101,7 +101,7 @@ async def _setup(hass: HomeAssistant) -> FakePanelApi:
     await hass.async_block_till_done()
     hass.data[DOMAIN]["store"].set_pin("0000", "4321")
     api = FakePanelApi()
-    hass.data.setdefault("theopenhome", {})["panel_api"] = api
+    hass.data.setdefault("thesmarthome", {})["panel_api"] = api
     return api
 
 
@@ -147,14 +147,14 @@ async def test_add_satellite_and_roles(hass: HomeAssistant, hass_ws_client: Any,
     assert res["result"] == {"ok": True}
     res = await call("person/role", name="Måns")
     assert res["result"]["role"]["age"] == 9
-    # An age out of range is refused before it reaches THEopenHome.
+    # An age out of range is refused before it reaches THEsmartHome.
     res = await call("person/set_role", name="Måns", role={"age": 40})
     assert not res["success"]
 
 
-async def test_without_theopenhome(hass: HomeAssistant, hass_ws_client: Any, hass_read_only_access_token: str) -> None:
+async def test_without_thesmarthome(hass: HomeAssistant, hass_ws_client: Any, hass_read_only_access_token: str) -> None:
     await _setup(hass)
-    del hass.data["theopenhome"]["panel_api"]
+    del hass.data["thesmarthome"]["panel_api"]
     ws = await hass_ws_client(hass, hass_read_only_access_token)
     await ws.send_json_auto_id({"type": f"{DOMAIN}/sat/list"})
     assert (await ws.receive_json())["result"] == {"available": False, "found": [], "added": []}
@@ -168,7 +168,7 @@ async def test_write_with_phone(hass: HomeAssistant, hass_ws_client: Any, hass_r
         "fields": [{"key": "name", "label": "Namn"}, {"key": "note", "label": "Egna instruktioner", "multiline": True, "value": "<b>"}],
     })
     start = (await ws.receive_json())["result"]
-    assert start["url"].startswith("http://192.168.1.2:8123/theopenhome-panel/skriv/")
+    assert start["url"].startswith("http://192.168.1.2:8123/thesmarthome-panel/skriv/")
     assert start["seconds"] == 600
     path = start["url"].removeprefix("http://192.168.1.2:8123")
 
@@ -191,7 +191,7 @@ async def test_write_with_phone(hass: HomeAssistant, hass_ws_client: Any, hass_r
     await ws.send_json_auto_id({"type": f"{DOMAIN}/phone/get", "token": start["token"]})
     assert (await ws.receive_json())["result"] == {"values": None, "expired": True}
     assert (await phone.get(path)).status == 404
-    assert (await phone.get("/theopenhome-panel/skriv/guess")).status == 404
+    assert (await phone.get("/thesmarthome-panel/skriv/guess")).status == 404
 
 
 async def test_wallswitch_from_a_panel(hass: HomeAssistant, hass_ws_client: Any, hass_read_only_access_token: str) -> None:

@@ -10,7 +10,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import label_registry as lr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.const import CONF_COMPANIONS, CONF_MODULES, DOMAIN, LABELS
+from custom_components.thesmarthome.const import CONF_COMPANIONS, CONF_MODULES, DOMAIN, LABELS
 
 
 async def test_flow_creates_entry(hass: HomeAssistant) -> None:
@@ -18,7 +18,7 @@ async def test_flow_creates_entry(hass: HomeAssistant) -> None:
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
-    with patch("custom_components.theopenhome.async_setup_entry", return_value=True):
+    with patch("custom_components.thesmarthome.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_MODULES: ["lighting", "presence"]}
         )
@@ -41,13 +41,13 @@ async def test_setup_installs_files_labels_and_issues(hass: HomeAssistant) -> No
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert (config_dir / "packages/theopenhome/lighting/theopenhome_lighting.yaml").exists()
-    assert not (config_dir / "packages/theopenhome/energy").exists()
+    assert (config_dir / "packages/thesmarthome/lighting/thesmarthome_lighting.yaml").exists()
+    assert not (config_dir / "packages/thesmarthome/energy").exists()
 
     labels = lr.async_get(hass)
-    assert labels.async_get_label("theopenhome_evening") is not None
-    assert labels.async_get_label("theopenhome_notify") is not None  # core
-    assert labels.async_get_label("theopenhome_pool") is None  # outdoor not chosen
+    assert labels.async_get_label("thesmarthome_evening") is not None
+    assert labels.async_get_label("thesmarthome_notify") is not None  # core
+    assert labels.async_get_label("thesmarthome_pool") is None  # outdoor not chosen
 
     issues = ir.async_get(hass)
     assert issues.async_get_issue(DOMAIN, "restart_required") is not None
@@ -66,7 +66,7 @@ async def test_options_flow_removes_module(hass: HomeAssistant) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert (config_dir / "packages/theopenhome/energy").is_dir()
+    assert (config_dir / "packages/thesmarthome/energy").is_dir()
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
@@ -75,5 +75,5 @@ async def test_options_flow_removes_module(hass: HomeAssistant) -> None:
         result["flow_id"], {CONF_MODULES: ["climate"]}
     )
     await hass.async_block_till_done()
-    assert not (config_dir / "packages/theopenhome/energy").exists()
-    assert (config_dir / "packages/theopenhome/climate").is_dir()
+    assert not (config_dir / "packages/thesmarthome/energy").exists()
+    assert (config_dir / "packages/thesmarthome/climate").is_dir()

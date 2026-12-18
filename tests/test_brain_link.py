@@ -1,4 +1,4 @@
-"""Tests for the link to THEopenHome's brain on the Mac Studio."""
+"""Tests for the link to THEsmartHome's brain on the Mac Studio."""
 
 from datetime import timedelta
 from pathlib import Path
@@ -12,8 +12,8 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.theopenhome.brain_link import BrainError, automation_config, check_action
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
+from custom_components.thesmarthome.brain_link import BrainError, automation_config, check_action
+from custom_components.thesmarthome.const import CONF_MODULES, DOMAIN
 
 URL = "http://mac.local:8765"
 OPTIONS = {CONF_MODULES: [], "brain_url": URL, "brain_token": "hemligt"}
@@ -52,7 +52,7 @@ async def _setup(hass: HomeAssistant, options: dict | None = None) -> MockConfig
 
 
 def _sensor(hass: HomeAssistant):
-    return hass.states.get("sensor.theopenhome_assistant_suggestion")
+    return hass.states.get("sensor.thesmarthome_assistant_suggestion")
 
 
 async def test_the_suggestion_is_shown(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
@@ -123,7 +123,7 @@ async def test_what_a_suggestion_may_not_do(hass: HomeAssistant, aioclient_mock:
 
 async def test_yes_always_makes_an_automation(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     automation = {
-        "alias": "THEopenHome: Kök tak 22:50",
+        "alias": "THEsmartHome: Kök tak 22:50",
         "time": "22:50:00",
         "weekdays": ["mon", "tue", "wed", "thu", "fri"],
         "action": {"service": "light.turn_off", "entity_id": ["light.kok"]},
@@ -134,7 +134,7 @@ async def test_yes_always_makes_an_automation(hass: HomeAssistant, aioclient_moc
     path.write_text("[]\n")
     await hass.services.async_call(DOMAIN, "suggestion_answer", {"id": "abc", "answer": "accept"}, blocking=True)
     saved = yaml.safe_load(path.read_text())
-    assert saved[0]["alias"] == "THEopenHome: Kök tak 22:50"
+    assert saved[0]["alias"] == "THEsmartHome: Kök tak 22:50"
     assert saved[0]["triggers"] == [{"trigger": "time", "at": "22:50:00", "weekday": automation["weekdays"]}]
     assert saved[0]["actions"] == [{"action": "light.turn_off", "target": {"entity_id": ["light.kok"]}}]
     with pytest.raises(BrainError):
@@ -167,12 +167,12 @@ async def test_the_old_template_sensor_makes_room(hass: HomeAssistant, aioclient
     from homeassistant.helpers import entity_registry as er
 
     old = er.async_get(hass).async_get_or_create(
-        "sensor", "template", "theopenhome_assistant_suggestion", suggested_object_id="theopenhome_assistant_suggestion"
+        "sensor", "template", "thesmarthome_assistant_suggestion", suggested_object_id="thesmarthome_assistant_suggestion"
     )
-    assert old.entity_id == "sensor.theopenhome_assistant_suggestion"
+    assert old.entity_id == "sensor.thesmarthome_assistant_suggestion"
     brain(aioclient_mock)
     await _setup(hass)
-    entry = er.async_get(hass).async_get("sensor.theopenhome_assistant_suggestion")
+    entry = er.async_get(hass).async_get("sensor.thesmarthome_assistant_suggestion")
     assert entry.platform == DOMAIN
     assert _sensor(hass).state == SUGGESTION["text"]
 
@@ -198,7 +198,7 @@ async def test_speech_to_text_asks_who_it_is(hass: HomeAssistant, aioclient_mock
     from homeassistant.components import stt
     from homeassistant.helpers import entity_registry as er
 
-    from custom_components.theopenhome import voice_id
+    from custom_components.thesmarthome import voice_id
 
     brain(aioclient_mock, None)
     aioclient_mock.post(f"{URL}/voice/identify", json={"person": "person.lisa", "score": 0.71, "utterance": "1.0"})
@@ -227,7 +227,7 @@ async def test_speech_to_text_asks_who_it_is(hass: HomeAssistant, aioclient_mock
         sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
         channel=stt.AudioChannels.CHANNEL_MONO,
     )
-    with patch("custom_components.theopenhome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
+    with patch("custom_components.thesmarthome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
         result = await entity.async_process_audio_stream(metadata, audio())
     assert result.text == "vad är sju gånger åtta"
     sent = [c for c in aioclient_mock.mock_calls if str(c[1]).endswith("/voice/identify")]
@@ -243,7 +243,7 @@ async def test_the_person_s_own_role(hass: HomeAssistant, aioclient_mock: Aiohtt
     from homeassistant.core import Context
     from homeassistant.helpers import intent
 
-    from custom_components.theopenhome import voice_id
+    from custom_components.thesmarthome import voice_id
 
     hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
     hass.states.async_set("person.erik", "home", {"friendly_name": "Erik"})
@@ -261,8 +261,8 @@ async def test_the_person_s_own_role(hass: HomeAssistant, aioclient_mock: Aiohtt
     response = intent.IntentResponse(language="sv")
     response.async_set_speech("Vad tror du själv?")
     converse = AsyncMock(return_value=conversation.ConversationResult(response=response))
-    with patch("custom_components.theopenhome.conversation.async_converse", converse):
-        await conversation.async_converse(hass, "Vad är sju gånger åtta?", None, Context(), language="sv", agent_id="conversation.theopenhome")
+    with patch("custom_components.thesmarthome.conversation.async_converse", converse):
+        await conversation.async_converse(hass, "Vad är sju gånger åtta?", None, Context(), language="sv", agent_id="conversation.thesmarthome")
     kwargs = converse.await_args.kwargs
     assert kwargs["agent_id"] == "conversation.chat"  # Lisa may not control the house
     assert "Den som pratar med dig är Lisa, ett barn på ungefär 9 år (känd på rösten)." in kwargs["extra_system_prompt"]
@@ -270,7 +270,7 @@ async def test_the_person_s_own_role(hass: HomeAssistant, aioclient_mock: Aiohtt
 
     # "Det var inte Lisa, det var Erik."
     result = await conversation.async_converse(
-        hass, "Det var inte Lisa, det var Erik", None, Context(), language="sv", agent_id="conversation.theopenhome"
+        hass, "Det var inte Lisa, det var Erik", None, Context(), language="sv", agent_id="conversation.thesmarthome"
     )
     assert result.response.speech["plain"]["speech"] == "Okej, det var Erik. Jag kommer ihåg det."
     sent = [c[2] for c in aioclient_mock.mock_calls if str(c[1]).endswith("/voice/correct")]
@@ -304,17 +304,17 @@ async def test_people_and_new_owner(hass: HomeAssistant, aioclient_mock: Aiohttp
 
 
 async def test_new_owner_service(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    """The wall panels' handover calls theopenhome.new_owner."""
+    """The wall panels' handover calls thesmarthome.new_owner."""
     brain(aioclient_mock, None)
     entry = await _setup(hass, {**OPTIONS, "people": {"person.lisa": {"child": True}}})
-    await hass.services.async_call("theopenhome", "new_owner", {}, blocking=True)
+    await hass.services.async_call("thesmarthome", "new_owner", {}, blocking=True)
     assert entry.options["people"] == {}
     assert "new_owner_since" in entry.options
     assert any(c[0] == "DELETE" and str(c[1]).endswith("/memory") for c in aioclient_mock.mock_calls)
 
 
 async def test_learning_a_voice(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    from custom_components.theopenhome.repairs import EnrollRepairFlow
+    from custom_components.thesmarthome.repairs import EnrollRepairFlow
 
     hass.config.language = "sv"
     hass.states.async_set("person.erik", "home", {"friendly_name": "Erik"})
@@ -354,11 +354,11 @@ async def test_voice_assistants_are_set_up_by_themselves(hass: HomeAssistant, ai
     from types import SimpleNamespace
     from unittest.mock import patch
 
-    from custom_components.theopenhome import voice_id
+    from custom_components.thesmarthome import voice_id
 
     brain(aioclient_mock, None)
     entry = await _setup(hass)
-    hus = SimpleNamespace(id="hus", name="Hus", conversation_engine="conversation.theopenhome", stt_engine="stt.faster_whisper", prefer_local_intents=True)
+    hus = SimpleNamespace(id="hus", name="Hus", conversation_engine="conversation.thesmarthome", stt_engine="stt.faster_whisper", prefer_local_intents=True)
     other = SimpleNamespace(id="eng", name="English", conversation_engine="conversation.home_assistant", stt_engine="stt.cloud", prefer_local_intents=True)
 
     async def update(_hass, pipeline, **changes):
@@ -372,7 +372,7 @@ async def test_voice_assistants_are_set_up_by_themselves(hass: HomeAssistant, ai
         ours = hus.stt_engine
         assert ours.startswith("stt.") and ours != "stt.faster_whisper"
         assert hus.prefer_local_intents is False
-        assert other.stt_engine == "stt.cloud"  # an assistant that does not use THEopenHome is left alone
+        assert other.stt_engine == "stt.cloud"  # an assistant that does not use THEsmartHome is left alone
         assert entry.options["stt"] == "stt.faster_whisper"  # it still does the words
         assert entry.options["voice_restore"] == {"hus": "stt.faster_whisper"}
 
@@ -390,12 +390,12 @@ async def test_recording_the_wake_word(hass: HomeAssistant, aioclient_mock: Aioh
     from homeassistant.core import SupportsResponse
     from homeassistant.helpers import entity_registry as er
 
-    from custom_components.theopenhome import wakeword
+    from custom_components.thesmarthome import wakeword
 
     hass.config.language = "sv"
     hass.states.async_set("person.lisa", "home", {"friendly_name": "Lisa"})
     brain(aioclient_mock, None)
-    summary = {"folder": "/Users/robert/THEopenHome/wakeword/hej_huset", "positive": {"total": 20, "people": {"person_lisa": 20}}}
+    summary = {"folder": "/Users/robert/THEsmartHome/wakeword/hej_huset", "positive": {"total": 20, "people": {"person_lisa": 20}}}
     aioclient_mock.get(f"{URL}/wakeword/samples?word=hej_huset", json=summary)
     aioclient_mock.post(f"{URL}/wakeword/sample", json={"ok": True, "file": "x.wav"})
     entry = await _setup(hass, {**OPTIONS, "stt": "stt.whisper"})
@@ -420,7 +420,7 @@ async def test_recording_the_wake_word(hass: HomeAssistant, aioclient_mock: Aioh
     questions: list[str] = []
 
     async def ask(call: ServiceCall):
-        """The Satellite1: asks, and the answer goes through THEopenHome's speech-to-text."""
+        """The Satellite1: asks, and the answer goes through THEsmartHome's speech-to-text."""
         questions.append(call.data["question"])
 
         async def audio():
@@ -439,7 +439,7 @@ async def test_recording_the_wake_word(hass: HomeAssistant, aioclient_mock: Aioh
     assert "hela huset" in result["description_placeholders"]["reject"]
     result = await flow.async_configure(result["flow_id"], {"person": "person.lisa", "delete": False})
     assert result["errors"] == {"base": "wake_word_choose"}
-    with patch("custom_components.theopenhome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
+    with patch("custom_components.thesmarthome.stt.stt.async_get_speech_to_text_entity", return_value=inner):
         result = await flow.async_configure(
             result["flow_id"], {"person": "person.lisa", "satellite": "assist_satellite.kok", "delete": False}
         )

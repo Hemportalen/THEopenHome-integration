@@ -10,8 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from custom_components.theopenhome.panels import tv_scan
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels import tv_scan
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 
 def android_tv(n: int, name: str | None = None) -> ZeroconfServiceInfo:
@@ -23,16 +23,16 @@ def android_tv(n: int, name: str | None = None) -> ZeroconfServiceInfo:
     )
 
 
-def nova_tv(n: int) -> ZeroconfServiceInfo:
+def thetv_tv(n: int) -> ZeroconfServiceInfo:
     return ZeroconfServiceInfo(
-        ip_address=ip_address(f"192.168.1.5{n}"), ip_addresses=[], port=4940, hostname=f"nova{n}.local.",
+        ip_address=ip_address(f"192.168.1.5{n}"), ip_addresses=[], port=4940, hostname=f"thetv{n}.local.",
         type="_thetv._tcp.local.", name=f"THEtv {n}._thetv._tcp.local.", properties={"id": f"tv{n}", "name": f"TV {n}"},
     )
 
 
-async def _found(hass: HomeAssistant, *infos: ZeroconfServiceInfo, nova: bool = False) -> list[dict]:
-    """Zeroconf finds the TVs; Nova's port answers (nova=True) or not."""
-    with patch.object(tv_scan, "PROBE_DELAYS", (0,)), patch.object(tv_scan, "nova_answers", AsyncMock(return_value=nova)):
+async def _found(hass: HomeAssistant, *infos: ZeroconfServiceInfo, thetv: bool = False) -> list[dict]:
+    """Zeroconf finds the TVs; THEtv's port answers (thetv=True) or not."""
+    with patch.object(tv_scan, "PROBE_DELAYS", (0,)), patch.object(tv_scan, "thetv_answers", AsyncMock(return_value=thetv)):
         for info in infos:
             result = await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=info)
             assert result["type"] is FlowResultType.ABORT
@@ -63,16 +63,16 @@ async def test_tv_without_thetv_gets_one_card(hass: HomeAssistant) -> None:
     assert len(scan.snoozed) == 1
 
 
-async def test_tv_with_nova_is_not_asked_about(hass: HomeAssistant) -> None:
-    assert await _found(hass, android_tv(1), nova=True) == []
+async def test_tv_with_thetv_is_not_asked_about(hass: HomeAssistant) -> None:
+    assert await _found(hass, android_tv(1), thetv=True) == []
     assert tv_scan.get(hass).visible() == []
 
 
-async def test_nova_started_stops_asking(hass: HomeAssistant) -> None:
+async def test_thetv_started_stops_asking(hass: HomeAssistant) -> None:
     await _found(hass, android_tv(3))
     scan = tv_scan.get(hass)
     assert len(scan.visible()) == 1
-    result = await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=nova_tv(3))
+    result = await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=thetv_tv(3))
     assert result["step_id"] == "tv_found"
     # Not asked to install any more; offered to be added instead (it runs THEtv already).
     assert [(t["key"], t["install"]["step"]) for t in scan.visible()] == [("tv-tv3", "ready")]

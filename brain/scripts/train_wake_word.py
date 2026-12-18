@@ -2,7 +2,7 @@
 """Train a new version of the wake word with the Tater WakeWord Trainer on this Mac.
 
 The brain runs this when someone presses "Optimera väckningsordet" on a panel
-(set THEOPENHOME_WAKEWORD_TRAIN to the command that starts it). It reads:
+(set THESMARTHOME_WAKEWORD_TRAIN to the command that starts it). It reads:
 
     WAKEWORD           hej_huset
     WAKEWORD_SAMPLES   the brain's recordings: personal_samples/ and negative_samples/

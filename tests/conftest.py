@@ -1,4 +1,4 @@
-"""Fixtures for THEopenHome tests."""
+"""Fixtures for THEsmartHome tests."""
 
 from unittest.mock import AsyncMock, patch
 
@@ -30,5 +30,5 @@ def own_config_dir(hass: HomeAssistant, tmp_path) -> None:
 @pytest.fixture(autouse=True)
 def no_companions():
     """Setting up the house does not reach Met.no or the Supervisor (see test_companions.py)."""
-    with patch("custom_components.theopenhome.companions.async_run", new=AsyncMock()) as run:
+    with patch("custom_components.thesmarthome.companions.async_run", new=AsyncMock()) as run:
         yield run

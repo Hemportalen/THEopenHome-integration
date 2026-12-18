@@ -1,1 +1,1 @@
-"""Tests for THEopenHome."""
+"""Tests for THEsmartHome."""

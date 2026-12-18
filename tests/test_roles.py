@@ -1,4 +1,4 @@
-"""Tests for the roles per Satellite1 and THEopenHome's assistant."""
+"""Tests for the roles per Satellite1 and THEsmartHome's assistant."""
 
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -11,11 +11,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import intent
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
-from custom_components.theopenhome.roles import build_prompt
+from custom_components.thesmarthome.const import CONF_MODULES, DOMAIN
+from custom_components.thesmarthome.roles import build_prompt
 
 MAC = "aa:bb:cc:dd:ee:11"
-CONVERSE = "custom_components.theopenhome.conversation.async_converse"
+CONVERSE = "custom_components.thesmarthome.conversation.async_converse"
 
 
 def test_prompt_for_lisa() -> None:
@@ -95,7 +95,7 @@ async def test_parents_set_the_role(hass: HomeAssistant) -> None:
     with patch(CONVERSE, converse):
         await conversation.async_converse(
             hass, "Vad är 7 gånger 8?", None, Context(), language="sv",
-            agent_id="conversation.theopenhome", device_id=device_id,
+            agent_id="conversation.thesmarthome", device_id=device_id,
         )
     kwargs = converse.await_args.kwargs
     assert kwargs["agent_id"] == "conversation.ollama_chat"
@@ -110,7 +110,7 @@ async def test_other_rooms_use_the_house_agent(hass: HomeAssistant) -> None:
     converse = AsyncMock(return_value=_result())
     with patch(CONVERSE, converse):
         await conversation.async_converse(
-            hass, "Tänd i köket", None, Context(), language="sv", agent_id="conversation.theopenhome"
+            hass, "Tänd i köket", None, Context(), language="sv", agent_id="conversation.thesmarthome"
         )
     assert converse.await_args.kwargs["agent_id"] == "conversation.ollama"
     assert converse.await_args.kwargs["extra_system_prompt"] is None
@@ -133,7 +133,7 @@ async def test_no_agent_chosen_says_so(hass: HomeAssistant) -> None:
     hass.config_entries.async_update_entry(house, options={CONF_MODULES: []})
     await hass.async_block_till_done()
     result = await conversation.async_converse(
-        hass, "Vad ska vi äta i dag?", None, Context(), language="sv", agent_id="conversation.theopenhome"
+        hass, "Vad ska vi äta i dag?", None, Context(), language="sv", agent_id="conversation.thesmarthome"
     )
     assert result.response.response_type is intent.IntentResponseType.ERROR
     assert "Ingen AI" in result.response.speech["plain"]["speech"]

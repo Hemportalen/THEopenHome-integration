@@ -1,0 +1,243 @@
+# THEsmartHome – Core
+#
+# The basics every other THEsmartHome package builds on:
+# - http: ban an address after repeated failed logins
+# - recorder: how long history is kept, and noisy entities left out
+# - logger: quiet by default
+# - house mode: home / away / night / vacation, used by lighting, climate,
+#   security, household and panels
+# - one notification script, so every package notifies the same way
+# - defaults: each package sets its helpers once, the first time it starts
+#
+# Trusted networks (the wall panels log in without a password from their own VLAN)
+# cannot be set from a package: Home Assistant only reads auth_providers from
+# configuration.yaml. It is set there and uses `panel_network` from secrets.yaml.
+#
+# Defaults: helpers in THEsmartHome never use `initial`, because Home Assistant would
+# then overwrite the value you choose on every restart. Instead each package sets its
+# helpers once, the first time it starts, and records that in sensor.thesmarthome_defaults.
+# To set a package's defaults again:
+#   action: script.thesmarthome_defaults_reset
+#   data: { package: lighting }
+# and restart Home Assistant.
+#
+# Rooms come from Home Assistant areas, and devices are found through their area,
+# device class and a few labels. Nothing in these packages names a real device, so
+# a new house works as soon as its devices are added to the right rooms. The labels
+# are listed in the README next to this file.
+
+http:
+  ip_ban_enabled: true
+  login_attempts_threshold: 5
+
+recorder:
+  purge_keep_days: 30
+  commit_interval: 5
+  exclude:
+    entity_globs:
+      # Everything Presence One: distance changes several times a second.
+      - sensor.*_mmwave_distance
+      - sensor.*_wifi_signal
+      - sensor.*_uptime
+      - sensor.*_last_restart
+
+logger:
+  default: warning
+
+input_select:
+  thesmarthome_house_mode:
+    name: "THEsmartHome house mode"
+    icon: mdi:home-switch
+    options:
+      - home
+      - away
+      - night
+      - vacation
+
+input_datetime:
+  thesmarthome_night_start:
+    name: "THEsmartHome night starts"
+    icon: mdi:weather-night
+    has_date: false
+    has_time: true
+  thesmarthome_morning_start:
+    name: "THEsmartHome morning starts"
+    icon: mdi:weather-sunset-up
+    has_date: false
+    has_time: true
+
+input_text:
+  # Optional: a notify action for phones, for example notify.mobile_app_phone or a
+  # notify group. Leave empty to use only Home Assistant notifications and notify
+  # entities with the label thesmarthome_notify.
+  thesmarthome_notify_action:
+    name: "THEsmartHome notify action"
+    icon: mdi:cellphone-message
+    max: 100
+    pattern: "^(notify\\.[a-z0-9_]+)?$"
+
+template:
+  # Which packages have set their defaults. Survives restarts.
+  - triggers:
+      - trigger: event
+        event_type: thesmarthome_defaults_applied
+      - trigger: event
+        event_type: thesmarthome_defaults_reset
+    sensor:
+      - name: "THEsmartHome defaults"
+        unique_id: thesmarthome_defaults
+        icon: mdi:cog-refresh
+        state: >
+          {%- set done = this.attributes.packages | default([]) | list -%}
+          {%- if trigger.event.event_type == 'thesmarthome_defaults_applied' -%}
+            {{ (done + [trigger.event.data.package]) | unique | list | count }}
+          {%- else -%}
+            {{ done | reject('eq', trigger.event.data.package) | list | count }}
+          {%- endif -%}
+        attributes:
+          packages: >
+            {%- set done = this.attributes.packages | default([]) | list -%}
+            {%- if trigger.event.event_type == 'thesmarthome_defaults_applied' -%}
+              {{ (done + [trigger.event.data.package]) | unique | sort | list }}
+            {%- else -%}
+              {{ done | reject('eq', trigger.event.data.package) | list }}
+            {%- endif -%}
+
+script:
+  thesmarthome_defaults_reset:
+    alias: "THEsmartHome – Återställ standardvärden"
+    description: Makes a package set its default helper values again at the next restart.
+    mode: queued
+    fields:
+      package:
+        name: Package
+        required: true
+        example: lighting
+        selector:
+          text:
+    sequence:
+      - event: thesmarthome_defaults_reset
+        event_data:
+          package: "{{ package }}"
+
+  thesmarthome_notify:
+    alias: "THEsmartHome – Avisering"
+    description: >
+      Sends a notification the same way from every THEsmartHome package: in Home
+      Assistant, to notify entities with the label thesmarthome_notify, and to the
+      notify action in input_text.thesmarthome_notify_action if one is set.
+    mode: parallel
+    max: 20
+    fields:
+      title:
+        name: Title
+        required: true
+        selector:
+          text:
+      message:
+        name: Message
+        required: true
+        selector:
+          text:
+            multiline: true
+      tag:
+        name: Tag
+        description: A notification with the same tag replaces the earlier one.
+        selector:
+          text:
+    sequence:
+      - variables:
+          notify_tag: "{{ tag | default('thesmarthome_' ~ (title | slugify), true) }}"
+          entities: "{{ label_entities('thesmarthome_notify') | select('match', 'notify\\.') | list }}"
+          notify_action: "{{ states('input_text.thesmarthome_notify_action') | trim }}"
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "{{ notify_tag }}"
+      - if: "{{ entities | count > 0 }}"
+        then:
+          - action: notify.send_message
+            continue_on_error: true
+            target:
+              entity_id: "{{ entities }}"
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+      - if: "{{ notify_action.startswith('notify.') }}"
+        then:
+          - action: "{{ notify_action }}"
+            continue_on_error: true
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+              data:
+                tag: "{{ notify_tag }}"
+
+automation:
+  - id: thesmarthome_core_defaults
+    alias: "THEsmartHome – Core: standardvärden"
+    description: Sets the core helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'core' not in (state_attr('sensor.thesmarthome_defaults', 'packages') or []) }}"
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.thesmarthome_house_mode
+        data:
+          option: home
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.thesmarthome_night_start
+        data:
+          time: "23:00:00"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.thesmarthome_morning_start
+        data:
+          time: "06:30:00"
+      - event: thesmarthome_defaults_applied
+        event_data:
+          package: core
+
+  - id: thesmarthome_house_mode_night
+    alias: "THEsmartHome – Husläge: natt och morgon"
+    description: Switches between home and night at the times in the night and morning helpers.
+    mode: single
+    triggers:
+      - trigger: time
+        id: night
+        at: input_datetime.thesmarthome_night_start
+      - trigger: time
+        id: morning
+        at: input_datetime.thesmarthome_morning_start
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: night
+              - condition: state
+                entity_id: input_select.thesmarthome_house_mode
+                state: home
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.thesmarthome_house_mode
+                data:
+                  option: night
+          - conditions:
+              - condition: trigger
+                id: morning
+              - condition: state
+                entity_id: input_select.thesmarthome_house_mode
+                state: night
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.thesmarthome_house_mode
+                data:
+                  option: home
