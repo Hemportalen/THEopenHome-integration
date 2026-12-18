@@ -18,6 +18,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -832,7 +833,11 @@ class TheSmartHomeOptionsFlow(OptionsFlow):
         if user_input is not None:
             url = (user_input.get(CONF_BRAIN_URL) or "").strip().rstrip("/")
             token = (user_input.get(CONF_BRAIN_TOKEN) or "").strip() or options.get(CONF_BRAIN_TOKEN, "")
-            if url:
+            own = er.async_get(self.hass).async_get_entity_id("conversation", DOMAIN, f"{self.config_entry.entry_id}-assistant")
+            for key in (CONF_AGENT, CONF_AGENT_NO_CONTROL):
+                if own and user_input.get(key) == own:
+                    errors[key] = "own_agent"  # it would pass every question on to itself
+            if url and not errors:
                 if not url.startswith(("http://", "https://")):
                     url = f"http://{url}"
                 try:

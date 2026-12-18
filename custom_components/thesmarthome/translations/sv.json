@@ -524,7 +524,8 @@
       "speaker_missing": "Välj en högtalare.",
       "cannot_connect": "Kunde inte nå hjärnan på den adressen. Är den igång på Macen?",
       "invalid_token": "Hjärnan godtog inte token.",
-      "wake_word_choose": "Välj både en person och en Satellite1."
+      "wake_word_choose": "Välj både en person och en Satellite1.",
+      "own_agent": "Det är THEsmartHome själv. Välj den AI-agent som frågorna ska skickas vidare till."
     },
     "progress": {
       "wake_word": "Svara Satellite1. Den ber om Hej huset och sedan om några ord som inte är det."

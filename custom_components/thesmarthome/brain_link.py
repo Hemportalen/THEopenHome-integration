@@ -171,6 +171,9 @@ class BrainLink:
     # -------------------------------------------------------------- talking to the brain
 
     async def request(self, method: str, path: str, json: dict[str, Any] | None = None) -> dict[str, Any]:
+        if self.hass.is_stopping:
+            # The shared session closes during the stop; asking now only fills the log.
+            raise BrainError("Home Assistant is stopping")
         session = async_get_clientsession(self.hass)
         try:
             async with session.request(
@@ -188,6 +191,8 @@ class BrainLink:
 
     async def request_bytes(self, method: str, path: str, body: bytes) -> dict[str, Any]:
         """Send audio (16 kHz 16-bit mono PCM) to the brain."""
+        if self.hass.is_stopping:
+            raise BrainError("Home Assistant is stopping")
         session = async_get_clientsession(self.hass)
         try:
             async with session.request(

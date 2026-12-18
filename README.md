@@ -261,6 +261,12 @@ pip install -r requirements_test.txt
 pytest
 ```
 
+`tests/test_brain_chain.py` runs the real THEaiBrain (from the apps repository) and lets a stand-in cloud AI write a suggestion through `ai_task.generate_data`, over HTTP as in a house.
+
+`python scripts/smoke_ha.py` starts a real Home Assistant with THEsmartHome and every module, twice (the first start installs the packages, the second loads them), with a `configuration.yaml` that sets `logger`, `http` and `recorder` itself. Any error in the log fails it. CI runs it on every push; the logs are kept as the run's artifact.
+
+Settings that `configuration.yaml` already has are left out of the installed packages (a comment marks each), because Home Assistant refuses a whole package that repeats one.
+
 ## License
 
 MIT

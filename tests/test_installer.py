@@ -123,3 +123,30 @@ def test_satellite1_firmware_parts_for_esphome(tmp_path: Path) -> None:
     run(tmp_path)
     assert (tmp_path / "esphome/thesmarthome/timers.yaml").exists()
     assert (tmp_path / "esphome/thesmarthome/hej-huset.yaml").exists()
+
+
+def test_configuration_yaml_wins(tmp_path: Path) -> None:
+    """Home Assistant refuses a whole package that repeats a setting configuration.yaml has."""
+    import yaml
+
+    (tmp_path / "configuration.yaml").write_text(
+        CONF
+        + "\nhttp:\n  ip_ban_enabled: false\n  login_attempts_threshold: 10\n  use_x_forwarded_for: true\n"
+        + "\nrecorder:\n  purge_keep_days: 10\n  exclude:\n    domains:\n      - sun\n"
+    )
+    run(tmp_path)
+    text = (tmp_path / "packages/thesmarthome/core/thesmarthome_core.yaml").read_text()
+    core = yaml.safe_load(text)
+    assert "http" not in core  # both of its settings are the user's
+    assert "purge_keep_days" not in core["recorder"] and "exclude" not in core["recorder"]
+    assert core["recorder"]["commit_interval"] == 5
+    assert core["input_select"]["thesmarthome_house_mode"]["options"][0] == "home"
+    assert "# purge_keep_days: set in configuration.yaml" in text
+    assert not run(tmp_path).changed  # the trimmed copy is not rewritten every time
+
+
+def test_nothing_taken_keeps_the_package_as_it_is(tmp_path: Path) -> None:
+    (tmp_path / "configuration.yaml").write_text(CONF)
+    run(tmp_path)
+    rel = "packages/thesmarthome/core/thesmarthome_core.yaml"
+    assert (tmp_path / rel).read_bytes() == (PAYLOAD_DIR / rel).read_bytes()
