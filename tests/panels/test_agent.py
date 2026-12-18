@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 
 async def test_agent_state_settings_and_commands(hass: HomeAssistant, mqtt_mock: Any) -> None:
@@ -23,15 +23,15 @@ async def test_agent_state_settings_and_commands(hass: HomeAssistant, mqtt_mock:
     ent = er.async_get(hass)
 
     # Settings are published retained for the agent.
-    settings = [c for c in mqtt_mock.async_publish.call_args_list if c.args[0] == "theopenhome/panel/panel-kok/settings"]
+    settings = [c for c in mqtt_mock.async_publish.call_args_list if c.args[0] == "thesmarthome/panel/panel-kok/settings"]
     assert settings and settings[-1].args[3] is True
     assert json.loads(settings[-1].args[1])["orient"] == "port"
 
     # The agent comes online and reports its state.
-    async_fire_mqtt_message(hass, "theopenhome/panel/panel-kok/status", "online")
+    async_fire_mqtt_message(hass, "thesmarthome/panel/panel-kok/status", "online")
     async_fire_mqtt_message(
         hass,
-        "theopenhome/panel/panel-kok/state",
+        "thesmarthome/panel/panel-kok/state",
         json.dumps({"screen": True, "cpu_temp": 48.2, "booted": "2026-12-16T03:00:00+00:00", "ip": "10.0.50.23", "version": "0.0.9"}),
     )
     await hass.async_block_till_done()
@@ -45,9 +45,11 @@ async def test_agent_state_settings_and_commands(hass: HomeAssistant, mqtt_mock:
     mqtt_mock.async_publish.reset_mock()
     restart = ent.async_get_entity_id("button", ENTRY_DOMAIN, "panel-kok_restart")
     await hass.services.async_call("button", "press", {"entity_id": restart}, blocking=True)
-    assert mqtt_mock.async_publish.call_args == call(
-        "theopenhome/panel/panel-kok/command", json.dumps({"cmd": "restart"}), 1, False
-    )
+    # On both topic bases: an agent from before the rename to THEsmartHome listens on the old one.
+    assert mqtt_mock.async_publish.call_args_list == [
+        call("thesmarthome/panel/panel-kok/command", json.dumps({"cmd": "restart"}), 1, False),
+        call("theopenhome/panel/panel-kok/command", json.dumps({"cmd": "restart"}), 1, False),
+    ]
 
     # Brightness changes go out as settings.
     mqtt_mock.async_publish.reset_mock()
@@ -57,6 +59,11 @@ async def test_agent_state_settings_and_commands(hass: HomeAssistant, mqtt_mock:
     sent = [c for c in mqtt_mock.async_publish.call_args_list if c.args[0].endswith("/settings")]
     assert json.loads(sent[-1].args[1])["bri"] == 40
 
+    # An agent from before the rename reports on the old base; online if either says so.
+    async_fire_mqtt_message(hass, "theopenhome/panel/panel-kok/status", "online")
+    async_fire_mqtt_message(hass, "thesmarthome/panel/panel-kok/status", "offline")
+    await hass.async_block_till_done()
+    assert hass.states.get(ent.async_get_entity_id("switch", ENTRY_DOMAIN, "panel-kok_screen")).state == "on"
     async_fire_mqtt_message(hass, "theopenhome/panel/panel-kok/status", "offline")
     await hass.async_block_till_done()
     assert hass.states.get(ent.async_get_entity_id("switch", ENTRY_DOMAIN, "panel-kok_screen")).state == "unavailable"

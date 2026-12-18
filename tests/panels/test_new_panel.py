@@ -14,8 +14,8 @@ from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
-from custom_components.theopenhome.panels.installer import InstallError, InstallResult
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.installer import InstallError, InstallResult
 
 
 async def test_new_panel_from_a_panel(
@@ -59,7 +59,7 @@ async def test_new_panel_from_a_panel(
         progress("restarting")
         return InstallResult(host_key="SHA256:abc", mac="2c:cf:67:00:00:01", log_tail="")
 
-    with patch("custom_components.theopenhome.panels.panel_add.async_install", side_effect=install):
+    with patch("custom_components.thesmarthome.panels.panel_add.async_install", side_effect=install):
         res = await call(ws, "newpanel/start", key="kok-panel", code="4321", **login)
         assert res["result"] == {"ok": True}
         await asyncio.sleep(0)
@@ -87,7 +87,7 @@ async def test_new_panel_from_a_panel(
     res = await call(ws, "panel/reinstall", panel_id="kok-panel", username="pi", password="fel")
     assert res["error"]["code"] == "locked"
     assert (await call(ws, "admin/unlock", code="4321"))["result"]["ok"]
-    with patch("custom_components.theopenhome.panels.panel_add.async_install", side_effect=InstallError("invalid_auth")):
+    with patch("custom_components.thesmarthome.panels.panel_add.async_install", side_effect=InstallError("invalid_auth")):
         res = await call(ws, "panel/reinstall", panel_id="kok-panel", username="pi", password="fel")
         assert res["result"] == {"ok": True}
         await hass.async_block_till_done()

@@ -1,0 +1,19 @@
+# Thread border router (OpenThread's official container) for the panel's nRF52840.
+# Started by udev when the radio is plugged in (99-thesmarthome-thread.rules), stopped
+# when it is unplugged. Home Assistant adds it and gives it the house's Thread network.
+[Unit]
+Description=THEsmartHome panel Thread border router
+BindsTo=dev-thesmarthome\x2dthread.device
+After=dev-thesmarthome\x2dthread.device network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStartPre=/opt/thesmarthome-panel/agent/otbr.sh prepare
+ExecStart=/opt/thesmarthome-panel/agent/otbr.sh run
+ExecStop=-/usr/bin/docker stop -t 10 thesmarthome-otbr
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target

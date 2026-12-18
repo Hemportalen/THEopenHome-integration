@@ -1,0 +1,41 @@
+# THEsmartHome – the wake word "Hej Huset" for the Satellite1 (DRAFT, not tested on a device)
+#
+# Turned on from satellite1-thesmarthome.yaml (packages: hej_huset).
+# See Satellite1/docs/wake-word.md in the THEsmartHome repository.
+#
+# The THEsmartHome integration puts this file and the model (wake-words/hej_huset.json
+# and .tflite) in /config/esphome/thesmarthome/ in Home Assistant, where the ESPHome
+# Device Builder finds them. Nothing has to be copied by hand.
+#
+# The model is added next to the official wake words (Okay Nabu, Hey Jarvis), and
+# "Hej Huset" is switched on the first time the device starts with it. After that,
+# the wake word chosen in Home Assistant is kept.
+
+micro_wake_word:
+  models:
+    - model: /config/esphome/thesmarthome/wake-words/hej_huset.json
+      id: hej_huset
+      # The model's own cutoff is 0.96 (hej_huset.json). Tune after testing in the room:
+      # higher = fewer false wake-ups, lower = fewer misses (0.70 missed 0.8 % in the test).
+      # probability_cutoff: 0.96
+
+globals:
+  - id: hej_huset_chosen
+    type: bool
+    restore_value: true
+    initial_value: "false"
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - if:
+          condition:
+            lambda: return !id(hej_huset_chosen);
+          then:
+            - micro_wake_word.enable_model: hej_huset
+            - micro_wake_word.disable_model: okay_nabu
+            - micro_wake_word.disable_model: hey_jarvis
+            - globals.set:
+                id: hej_huset_chosen
+                value: "true"

@@ -8,8 +8,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome import weather_station
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
+from custom_components.thesmarthome import weather_station
+from custom_components.thesmarthome.const import CONF_MODULES, DOMAIN
 
 # Ecowitt's sensors: (key at the end of the unique ID, device class).
 ECOWITT = [

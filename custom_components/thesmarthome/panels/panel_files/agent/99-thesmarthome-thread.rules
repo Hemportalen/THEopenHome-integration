@@ -1,0 +1,8 @@
+# THEsmartHome panel: a Thread radio (nRF52840 with OpenThread RCP firmware) on USB.
+# It gets the name /dev/thesmarthome-thread and starts the panel's Thread border router
+# (thesmarthome-otbr.service); unplugging it stops the border router.
+#
+# OpenThread's nRF52840 RCP firmware reports Nordic's USB vendor ID and "OpenThread" in
+# its product name. Another dongle: put its vendor and product ID in
+# /etc/udev/rules.d/98-thesmarthome-thread-local.rules the same way.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1915", ATTRS{product}=="*OpenThread*", SYMLINK+="thesmarthome-thread", TAG+="systemd", ENV{SYSTEMD_WANTS}+="thesmarthome-otbr.service"

@@ -22,12 +22,12 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels import tv_scan
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
-from custom_components.theopenhome.panels.nova_install import NOVA
-from custom_components.theopenhome.panels.tvs import DATA_TVS
+from custom_components.thesmarthome.panels import tv_scan
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.thetv_install import THETV
+from custom_components.thesmarthome.panels.tvs import DATA_TVS
 
-from .test_nova_install import FakeTv, _connect
+from .test_thetv_install import FakeTv, _connect
 from .test_tvs import _fake_infrared
 
 LAUNCHER = "com.google.android.apps.tv.launcherx/.home.HomeActivity"
@@ -62,15 +62,15 @@ async def test_new_tv_from_found_to_restored(
     dr.async_get(hass).async_update_device(dev.id, area_id=vardagsrum.id)
     reg.async_update_entity("infrared.kok_ir", area_id=kok.id)
     tv = SerialTv()
-    apk = tmp_path / "Nova.apk"
+    apk = tmp_path / "THEtv.apk"
     apk.write_bytes(b"PK")
 
-    # 1. The TV comes on the network: it announces Android TV Remote, Nova does not answer.
+    # 1. The TV comes on the network: it announces Android TV Remote, THEtv does not answer.
     found = ZeroconfServiceInfo(
         ip_address=ip_address("192.168.1.51"), ip_addresses=[], port=6466, hostname="android-1.local.",
         type="_androidtvremote2._tcp.local.", name="Vardagsrum TV._androidtvremote2._tcp.local.", properties={"bt": "AA:BB"},
     )
-    with patch.object(tv_scan, "PROBE_DELAYS", (0,)), patch.object(tv_scan, "nova_answers", AsyncMock(return_value=False)):
+    with patch.object(tv_scan, "PROBE_DELAYS", (0,)), patch.object(tv_scan, "thetv_answers", AsyncMock(return_value=False)):
         await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=found)
         await hass.async_block_till_done()
 
@@ -93,19 +93,19 @@ async def test_new_tv_from_found_to_restored(
 
     # 2. Install THEtv: a wrong house code does nothing, the right one starts it.
     assert (await call(2, {"type": "tv/plain_install", "key": key, "code": "1111"}))["result"] == {"ok": False, "error": "wrong_code"}
-    with _connect(tv), patch("custom_components.theopenhome.panels.nova_install.apk_path", return_value=apk):
+    with _connect(tv), patch("custom_components.thesmarthome.panels.thetv_install.apk_path", return_value=apk):
         assert (await call(3, {"type": "tv/plain_install", "key": key, "code": "4321"}))["result"]["started"]
         await hass.async_block_till_done(wait_background_tasks=True)
     # Straight on, THEtv shows its code on the TV: the panel shows its keypad.
     assert tv_scan.get(hass).installs[key]["step"] == "pair"
-    assert tv.home == f"{NOVA}/.MainActivity" and LAUNCHER.split("/")[0] in tv.disabled
+    assert tv.home == f"{THETV}/.MainActivity" and LAUNCHER.split("/")[0] in tv.disabled
 
-    # Nova starts and announces itself: the TV stays on the panel until it is added.
-    nova = ZeroconfServiceInfo(
-        ip_address=ip_address("192.168.1.51"), ip_addresses=[], port=4940, hostname="nova.local.",
+    # THEtv starts and announces itself: the TV stays on the panel until it is added.
+    thetv = ZeroconfServiceInfo(
+        ip_address=ip_address("192.168.1.51"), ip_addresses=[], port=4940, hostname="thetv-app.local.",
         type="_thetv._tcp.local.", name="Vardagsrum TV._thetv._tcp.local.", properties={"id": "ab12", "name": "Vardagsrum TV"},
     )
-    await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=nova)
+    await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=thetv)
     await hass.async_block_till_done()
     assert [t["key"] for t in tv_scan.get(hass).visible()] == [key]
 
@@ -159,15 +159,15 @@ async def test_new_tv_from_found_to_restored(
         while (reply := await ws.receive_json()).get("id") != 10:
             pass
         assert reply["result"] == {"learned": True}
-        with patch("custom_components.theopenhome.panels.tvs.asyncio.sleep"):
+        with patch("custom_components.thesmarthome.panels.tvs.asyncio.sleep"):
             assert (await call(11, {"type": "tv/test", "tv_id": "ab12"}))["result"] == {"sent": True}
         assert [s[0] for s in sent] == ["infrared.vardagsrum_ir", "infrared.vardagsrum_ir"]
         assert sent[0][1] == timings
         delattr(comps, "infrared")
 
-    # 5. Months later the TV has a new address. Nova announces it, and Restore TV puts the TV back.
+    # 5. Months later the TV has a new address. THEtv announces it, and Restore TV puts the TV back.
     moved = ZeroconfServiceInfo(
-        ip_address=ip_address("192.168.1.77"), ip_addresses=[], port=4940, hostname="nova.local.",
+        ip_address=ip_address("192.168.1.77"), ip_addresses=[], port=4940, hostname="thetv-app.local.",
         type="_thetv._tcp.local.", name="Vardagsrum TV._thetv._tcp.local.", properties={"id": "ab12", "name": "Vardagsrum TV"},
     )
     await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=moved)
@@ -179,12 +179,12 @@ async def test_new_tv_from_found_to_restored(
     hosts: list[str] = []
 
     async def connect(hass: HomeAssistant, host: str, on_approve: Any = None) -> Any:
-        from custom_components.theopenhome.panels.nova_install import Tv
+        from custom_components.thesmarthome.panels.thetv_install import Tv
 
         hosts.append(host)
         return Tv(tv)
 
-    with patch("custom_components.theopenhome.panels.nova_install.connect", connect):
+    with patch("custom_components.thesmarthome.panels.thetv_install.connect", connect):
         await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
         await hass.async_block_till_done()
     assert hosts == ["192.168.1.77"]
@@ -198,7 +198,7 @@ async def test_new_tv_from_found_to_restored(
 
 async def test_installed_tv_is_still_offered_after_a_restart(hass: HomeAssistant, tmp_path: Any) -> None:
     """THEtv installed, then Home Assistant restarts before the TV is added: the panel can still add it."""
-    from custom_components.theopenhome.panels.tv_scan import PlainTvs
+    from custom_components.thesmarthome.panels.tv_scan import PlainTvs
 
     scan = PlainTvs(hass)
     await scan.async_load()
@@ -210,8 +210,8 @@ async def test_installed_tv_is_still_offered_after_a_restart(hass: HomeAssistant
     with patch.object(again._store, "async_load", AsyncMock(return_value=saved)):
         await again.async_load()
     assert [(t["key"], t["install"]["step"]) for t in again.visible()] == [("plaintv-aa:bb", "done")]
-    # Nova announcing itself does not hide it: it is waiting to be added.
-    again.nova_seen("192.168.1.51")
+    # THEtv announcing itself does not hide it: it is waiting to be added.
+    again.thetv_seen("192.168.1.51")
     assert again.visible()
     # Added from the card in Home Assistant instead: no longer offered on the panels.
     MockConfigEntry(domain=ENTRY_DOMAIN, unique_id="tv-ab12", data={"kind": "tv", "tv_id": "ab12", "host": "192.168.1.51"}).add_to_hass(hass)
@@ -230,11 +230,11 @@ async def test_tv_with_thetv_added_and_restored_from_a_panel(
     assert await hass.config_entries.async_setup(panel.entry_id)
     await hass.async_block_till_done()
     hass.data[DOMAIN]["store"].set_pin("0000", "4321")
-    nova = ZeroconfServiceInfo(
-        ip_address=ip_address("192.168.1.60"), ip_addresses=[], port=4940, hostname="nova.local.",
+    thetv = ZeroconfServiceInfo(
+        ip_address=ip_address("192.168.1.60"), ip_addresses=[], port=4940, hostname="thetv-app.local.",
         type="_thetv._tcp.local.", name="Sovrum TV._thetv._tcp.local.", properties={"id": "cd34", "name": "Sovrum TV"},
     )
-    await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=nova)
+    await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=thetv)
     await hass.async_block_till_done()
     aioclient_mock.post("http://192.168.1.60:4940/api/ha/pair/start", json={"id": "cd34", "name": "Sovrum TV"})
     aioclient_mock.post("http://192.168.1.60:4940/api/ha/pair/finish", json={"ok": True})
@@ -258,7 +258,7 @@ async def test_tv_with_thetv_added_and_restored_from_a_panel(
     assert added == {"ok": True, "tv_id": "cd34", "name": "Sovrum TV", "room": sovrum.id}
     await hass.async_block_till_done()
     payload = hass.data[DOMAIN]
-    from custom_components.theopenhome.panels.websocket import _payload
+    from custom_components.thesmarthome.panels.websocket import _payload
 
     assert _payload(hass)["thetvs"] == [{"tv_id": "cd34", "name": "Sovrum TV", "room": "Sovrum"}]
     assert _payload(hass)["plain_tvs"]["tvs"] == []
@@ -276,14 +276,14 @@ async def test_tv_with_thetv_added_and_restored_from_a_panel(
     assert _payload(hass)["thetvs"] == []
 
     # A TV that cannot be reached: the reason comes back.
-    from custom_components.theopenhome.panels.nova_install import NovaInstallError
+    from custom_components.thesmarthome.panels.thetv_install import TvInstallError
 
     entry = MockConfigEntry(domain=ENTRY_DOMAIN, title="THEtv Kök", unique_id="tv-ef56", data={"kind": "tv", "tv_id": "ef56", "host": "192.168.1.61", "port": 4940})
     entry.add_to_hass(hass)
 
     async def refused(hass: HomeAssistant, host: str, on_approve: Any = None) -> Any:
-        raise NovaInstallError("adb_refused")
+        raise TvInstallError("adb_refused")
 
-    with patch("custom_components.theopenhome.panels.nova_install.connect", refused):
+    with patch("custom_components.thesmarthome.panels.thetv_install.connect", refused):
         assert (await call(7, {"type": "tv/restore", "tv_id": "ef56"}))["result"] == {"ok": False, "error": "adb_refused"}
     assert hass.config_entries.async_get_entry(entry.entry_id)

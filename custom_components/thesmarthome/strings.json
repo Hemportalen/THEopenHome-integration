@@ -1,0 +1,875 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "THEsmartHome",
+        "description": "Choose the THEsmartHome modules to install. Core is always installed. The files are copied into /config/packages/thesmarthome; your own files are never changed.",
+        "data": {
+          "modules": "Modules",
+          "companions": "Install companion integrations"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+        }
+      },
+      "add": {
+        "title": "Add to THEsmartHome",
+        "description": "Which kind of device do you want to add?",
+        "data": {
+          "kind": "Device"
+        }
+      },
+      "found": {
+        "title": "{type} found",
+        "description": "New {type} have been found on the network. Press Submit to see all of them and choose the room for each."
+      },
+      "device": {
+        "title": "{type} {number} of {count}: {device}",
+        "description": "Choose the room this {type} is in, and its name.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_device": {
+        "title": "Reconfigure {name}",
+        "description": "The name and room of the device. Its other settings are under Configure.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure": {
+        "title": "THEsmartHome",
+        "description": "Choose the THEsmartHome modules to install. Core is always installed. The files are copied into /config/packages/thesmarthome; your own files are never changed.",
+        "data": {
+          "modules": "Modules",
+          "companions": "Install companion integrations"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+        }
+      },
+      "pick": {
+        "title": "{type} found",
+        "description": "{count} {type} found on the network and not added yet. Choose the ones to add now. Next you choose the room and name for each, one at a time.",
+        "data": {
+          "devices": "Devices"
+        }
+      },
+      "weather": {
+        "title": "Weather station",
+        "description": "Which brand is the weather station? The panels and the house then use its outdoor temperature, wind, rain and sun instead of the forecast.",
+        "data": {
+          "brand": "Brand"
+        }
+      },
+      "weather_integration": {
+        "title": "Add {brand} to Home Assistant first",
+        "description": "{help}\n\n[Add the integration]({link})\n\nPress Submit when it is added, and THEsmartHome finds the station."
+      },
+      "weather_station": {
+        "title": "Your {brand} station",
+        "description": "Choose the station. Netatmo has one device per module: choose the outdoor module, the wind gauge and the rain gauge. Give it a name and, if you like, the room it is in.",
+        "data": {
+          "devices": "Station",
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_weather": {
+        "title": "{name}",
+        "description": "Choose the station's devices, name and room.",
+        "data": {
+          "devices": "Station",
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "credentials": {
+        "title": "New panel found: {name}",
+        "description": "A Raspberry Pi called {name} was found at {host}. Enter the user name and password you set in Raspberry Pi Imager, and Home Assistant installs the panel software. The password is only used for that and is not stored.",
+        "data": {
+          "name": "Name",
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "panel_reconfigure": {
+        "title": "Install {name} again",
+        "description": "Use this after the panel got a new or re-flashed SSD. Enter its address and the user name and password from Raspberry Pi Imager. Home Assistant installs the panel software again; the panel's settings are kept. The password is only used for the installation and is not stored.",
+        "data": {
+          "host": "Host name or IP address",
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "panel": {
+        "title": "Add a wall panel",
+        "description": "Flash the panel's SSD with Raspberry Pi OS in Raspberry Pi Imager with SSH turned on, a user name, a password and a host name (Wi-Fi empty for PoE). Connect the panel and enter its address here. Home Assistant installs the panel software over the network; the password is only used for that and is not stored.",
+        "data": {
+          "host": "Host name or IP address",
+          "name": "Name",
+          "username": "User name (from Raspberry Pi Imager)",
+          "password": "Password"
+        }
+      },
+      "tv": {
+        "title": "Add a TV",
+        "description": "Install THEtv on the TV first. Then enter the TV's address (Settings > Network on the TV). TVs on the network are usually found by themselves.",
+        "data": {
+          "host": "Address of the TV"
+        }
+      },
+      "tv_pair": {
+        "title": "Connect THEtv {name}",
+        "description": "The TV ({host}) now shows a six-digit code. Type it here and choose the room the TV stands in. The TV gets its own login to Home Assistant; no password is typed on the TV.",
+        "data": {
+          "code": "Code on the TV",
+          "room": "Room"
+        }
+      },
+      "tv_power": {
+        "title": "Pair the power button of {name}",
+        "description": "So that Home Assistant can turn the TV on when it is off (for example when someone rings at the door), an IR transmitter learns the power button from the TV's own remote. The TV's brand does not matter.\n\nChoose the IR transmitter that sees the TV. The ones in the TV's room are listed first.",
+        "data": {
+          "emitter": "IR transmitter"
+        }
+      },
+      "tv_learn_ready": {
+        "title": "Get the TV's remote",
+        "description": "Hold the remote of {name} pointed at **{device}**. When you press Submit, you have 5 seconds to press the power button."
+      },
+      "tv_learn_failed": {
+        "title": "No signal",
+        "description": "No signal came from the remote within 5 seconds. Point the TV's remote at the IR device, closer, and try again.",
+        "menu_options": {
+          "tv_learn_ready": "Try again",
+          "tv_power": "Choose another IR transmitter",
+          "tv_finish": "Skip (do it later)"
+        }
+      },
+      "tv_check": {
+        "title": "Try the power button",
+        "description": "The power button of {name} is learned. Do you want to check that Home Assistant can turn the TV off and on?",
+        "menu_options": {
+          "tv_test": "Test on/off now (the TV turns off and back on after 10 seconds)",
+          "tv_finish": "Done",
+          "tv_power": "Learn again"
+        }
+      },
+      "tv_tested": {
+        "title": "Did it work?",
+        "description": "The TV was sent off and, ten seconds later, on. Did it turn off and start again?",
+        "menu_options": {
+          "tv_finish": "It worked",
+          "tv_test": "Test again",
+          "tv_power": "Try again (learn again or another IR transmitter)"
+        }
+      },
+      "tv_test_failed": {
+        "title": "Could not send",
+        "description": "Home Assistant could not send on/off. Check that the IR transmitter is available in Home Assistant.",
+        "menu_options": {
+          "tv_power": "Choose another IR transmitter",
+          "tv_test": "Test again",
+          "tv_finish": "Save anyway"
+        }
+      },
+      "panel_found": {
+        "title": "THEhomePanel found",
+        "description": "New wall panels have been found on the network. Press Submit to see all of them and install them."
+      },
+      "panel_pick": {
+        "title": "Choose wall panels",
+        "description": "{count} wall panels found and not installed yet. Choose the ones to install now. They are installed one after the other with the same login.",
+        "data": {
+          "panels": "Wall panels"
+        }
+      },
+      "credentials_many": {
+        "title": "Install {count} wall panels",
+        "description": "Installs {names}. Type the user name and password you chose in Raspberry Pi Imager (the same on every panel). The password is only used for the installation and is not stored.",
+        "data": {
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "tv_found": {
+        "title": "THEtv found",
+        "description": "New TVs with THEtv have been found on the network. Press Submit to see all of them. Each TV shows its own code, so they are paired one at a time."
+      },
+      "tv_pick": {
+        "title": "Choose TVs",
+        "description": "{count} TVs found and not added yet. Choose the ones to add now.",
+        "data": {
+          "tvs": "TVs"
+        }
+      },
+      "plain_tv_found": {
+        "title": "TV without THEtv",
+        "description": "One or more TVs on the network run their own home screen instead of THEtv. Press Submit to see which, and how to install THEtv."
+      },
+      "plain_tv_steps": {
+        "title": "Install THEtv",
+        "description": "These TVs do not run THEtv:\n\n{tvs}\n\nInstall THEtv on each of them:\n\n1. On the TV: Settings > System > About, press **Build** seven times. Then Developer options > turn on **USB debugging**.\n2. On a computer on the same network: download THEtv and start **Installera THEtv** (Mac or Windows). It finds the TV by itself. Allow the computer on the TV when it asks.\n3. When THEtv starts on the TV, it shows up here as a THEtv card with a code to add it.\n\nInstructions and download: {url}\n\nSubmit: you are asked again in a week. Tick the TVs that should keep their own home screen, and you are never asked about them again.",
+        "data": {
+          "never": "Not on these TVs"
+        }
+      },
+      "plain_tv": {
+        "title": "Install THEtv",
+        "description": "Install THEtv straight from Home Assistant, or show the steps for the computer installer.",
+        "menu_options": {
+          "plain_tv_install": "Install from Home Assistant",
+          "plain_tv_steps": "Show the steps (computer)"
+        }
+      },
+      "plain_tv_install": {
+        "title": "Which TV?",
+        "description": "Choose the TV to install THEtv on.",
+        "data": {
+          "tv": "TV"
+        }
+      },
+      "plain_tv_result": {
+        "title": "THEtv was not installed",
+        "description": "THEtv could not be installed on {name}.\n\n{detail}\n\nPress Submit to try again."
+      },
+      "plain_tv_pair": {
+        "title": "Add THEtv {name}",
+        "description": "THEtv is installed. The TV now shows a six-digit code. Type it here and choose the room the TV is in. Next you pair the TV's power button.",
+        "data": {
+          "code": "The code on the TV",
+          "room": "Room"
+        }
+      },
+      "move": {
+        "title": "Move THEopenHome to THEsmartHome",
+        "description": "THEopenHome is now called THEsmartHome. THEopenHome is set up here with {count} rows (the house and its devices), and everything moves over: settings, modules, devices, entities with their names, rooms and history, labels, the voice assistant, and the wall panels and TVs. IDs with theopenhome get thesmarthome, also in your own automations, scripts, scenes, dashboards and secrets.yaml (each file is backed up first as *.theopenhome-backup). THEopenHome is removed. After the move, Home Assistant needs a restart."
+      }
+    },
+    "abort": {
+      "already_configured": "This device is already added.",
+      "already_in_progress": "This device has been added to the card that is already open.",
+      "not_supported": "This device is not a THEsmartHome device.",
+      "no_devices_found": "No THEsmartHome devices found that are not added yet. Connect the device to the network; Home Assistant finds it by itself.",
+      "nothing_chosen": "No device was chosen.",
+      "reconfigure_successful": "Saved.",
+      "single_instance_allowed": "THEsmartHome is already set up.",
+      "no_weather_station": "Home Assistant has no {brand} weather station yet. Add the station's integration and make sure it reports values, then try again.",
+      "install_failed": "The installation failed:\n\n{detail}",
+      "no_ha_url": "Home Assistant does not know its own local address. Set it under Settings → System → Network.",
+      "not_a_tv": "This is not a THEtv TV.",
+      "tv_cannot_connect": "Cannot reach the TV. Check that it is on and that THEtv is installed.",
+      "tv_power_saved": "The TV's power button is saved.",
+      "plain_tv_none": "There are no TVs without THEtv to ask about now.",
+      "plain_tv_later": "OK. You are asked again in a week about the TVs that still lack THEtv.",
+      "plain_tv_installed": "THEtv is installed on {name} and is now its home screen. A THEtv card shows up in a moment: add the TV there with the code it shows.",
+      "plain_tv_added": "THEtv {name} is added.",
+      "renamed": "THEopenHome has moved to THEsmartHome ({count} rows). Restart Home Assistant when the repair asks for it; the wall panels move over by themselves when their agent is updated."
+    },
+    "flow_title": "{name}",
+    "error": {
+      "integration_missing": "The integration is not added yet.",
+      "no_weather_values": "No outdoor values (temperature, wind, rain, sun) were found on the chosen devices.",
+      "invalid_auth": "Wrong user name or password.",
+      "cannot_connect": "Cannot reach the panel over SSH. Check that it is on, connected and that SSH was turned on in Raspberry Pi Imager.",
+      "wrong_code": "That is not the code on the TV. Look at the TV and try again.",
+      "tv_cannot_connect": "Cannot reach the TV. Check that it is on and that THEtv is installed.",
+      "adb_refused": "The TV does not answer on ADB. Turn on USB debugging on the TV (Settings > System > Developer options). TVs that only have \"Wireless debugging\" with a pairing code need the computer installer.",
+      "adb_not_allowed": "The TV did not allow Home Assistant. Choose \"Always allow\" and OK when the TV asks \"Allow USB debugging?\".",
+      "adb_timeout": "Nobody answered the question on the TV in time. Try again and press OK on the TV.",
+      "not_android_tv": "This is not an Android TV or Google TV.",
+      "android_too_old": "THEtv needs Android 8 or later.",
+      "no_apk": "THEtv.apk is missing. Update THEsmartHome, or put THEtv.apk in config/thesmarthome/.",
+      "install_failed": "The installation failed.",
+      "no_receiver": "This IR device cannot listen, and there is no IR receiver in the house to learn the power button with."
+    },
+    "create_entry": {
+      "weather_station": "The weather station is added. The wall panels now show these values:\n\n{values}",
+      "partly_installed": "Installed. These panels could not be installed and keep their card: {failed}."
+    },
+    "progress": {
+      "install": "Installing the panel software on {host}. This takes a few minutes; the panel restarts when it is done.",
+      "tv_learn": "Press the power button on the TV's remote now, pointed at {device} (5 seconds) …",
+      "tv_test": "Turning the TV off, and on again in ten seconds …",
+      "thetv_install": "Installing THEtv on {name}. If the TV asks \"Allow USB debugging?\", choose \"Always allow\" and press OK with the remote. This takes about a minute."
+    }
+  },
+  "options": {
+    "step": {
+      "modules": {
+        "title": "THEsmartHome",
+        "description": "Choose the THEsmartHome modules to install. Core is always installed. The files are copied into /config/packages/thesmarthome; your own files are never changed.",
+        "data": {
+          "modules": "Modules",
+          "companions": "Install companion integrations"
+        },
+        "data_description": {
+          "modules": "Lighting uses Presence; Household uses Outdoor and Presence.",
+          "companions": "Meteorologisk institutt (Met.no) and, on Home Assistant OS, the ESPHome Device Builder and Music Assistant apps. Each is added once if it is missing; what you remove later is not put back."
+        }
+      },
+      "ws_slots": {
+        "title": "THEwallSwitch",
+        "description": "The modules the controller has found, by I2C address (DIP switch). Choose a module to set it up. A new module on the same address takes over the settings."
+      },
+      "ws_knob": {
+        "title": "THEsmartKnob {address}",
+        "description": "What the knob controls. Turning while the knob is pressed can control a second thing.",
+        "data": {
+          "name": "Name",
+          "area": "Room",
+          "category": "Category",
+          "held_category": "Pressed while turning",
+          "step": "Step per click",
+          "invert": "Reverse the direction"
+        },
+        "data_description": {
+          "category": "What turning and pressing do.",
+          "held_category": "What turning does while the knob is held down. Choose None to leave it unused.",
+          "name": "Shown as the device name in Home Assistant."
+        }
+      },
+      "ws_knob_targets": {
+        "title": "What the knob controls",
+        "data": {
+          "entity": "Entity",
+          "held_entity": "Entity when pressed while turning"
+        }
+      },
+      "ws_toggle": {
+        "title": "THEtoggleSwitches {address}",
+        "description": "Each of the two toggles gets its own category. Position: L1 and L2 always mean the same thing (for example on and off). Each flip: every flip switches, wherever the toggle points.",
+        "data": {
+          "name": "Name",
+          "area": "Room",
+          "t1_name": "Toggle 1: name",
+          "t1_category": "Toggle 1: category",
+          "t1_mode": "Toggle 1: mode",
+          "t2_name": "Toggle 2: name",
+          "t2_category": "Toggle 2: category",
+          "t2_mode": "Toggle 2: mode"
+        }
+      },
+      "ws_toggle_targets": {
+        "title": "What the toggles control",
+        "data": {
+          "t1_entity": "Toggle 1: entity",
+          "t1_entity_b": "Toggle 1: scene for L2",
+          "t1_option_l1": "Toggle 1: option for L1",
+          "t1_option_l2": "Toggle 1: option for L2",
+          "t1_brightness": "Toggle 1: brightness when turned on",
+          "t1_color_temp": "Toggle 1: colour temperature when turned on",
+          "t1_high": "Toggle 1: speed for L1",
+          "t1_normal": "Toggle 1: speed for L2",
+          "t2_entity": "Toggle 2: entity",
+          "t2_entity_b": "Toggle 2: scene for L2",
+          "t2_option_l1": "Toggle 2: option for L1",
+          "t2_option_l2": "Toggle 2: option for L2",
+          "t2_brightness": "Toggle 2: brightness when turned on",
+          "t2_color_temp": "Toggle 2: colour temperature when turned on",
+          "t2_high": "Toggle 2: speed for L1",
+          "t2_normal": "Toggle 2: speed for L2"
+        }
+      },
+      "satellite1": {
+        "title": "{name}",
+        "description": "Settings on the Satellite1. The wake words you can choose are the ones built into its firmware.",
+        "data": {
+          "wake_word": "Wake word",
+          "wake_word_2": "Second wake word",
+          "sensitivity": "Wake word sensitivity",
+          "pipeline": "Assistant",
+          "wake_sound": "Sound when the wake word is heard"
+        }
+      },
+      "assistant": {
+        "title": "The house AI",
+        "description": "Choose \"THEsmartHome\" as the conversation agent of the assistant your Satellite1s use (Settings → Voice assistants). It passes every question on to the AI chosen here, with the role of the room it was asked in.\n\nSuggestions come from THEsmartHome's brain on the Mac Studio, next to Ollama. Install it with brain/macos/install.sh and enter the address and token it prints.",
+        "data": {
+          "agent": "AI agent",
+          "agent_no_control": "AI agent without home control",
+          "brain_url": "Brain on the Mac Studio (address)",
+          "brain_token": "Token",
+          "suggestions": "Suggestions on the panels",
+          "speak_suggestions": "Say new suggestions in rooms where someone is",
+          "quiet_start": "Quiet from (hour)",
+          "quiet_end": "Quiet until (hour)",
+          "voice_id": "Recognise who is speaking"
+        },
+        "data_description": {
+          "agent": "For example an Ollama conversation agent with the AI tool Device control.",
+          "agent_no_control": "Used by a Satellite1 that may not control the house. An agent with no AI tools.",
+          "brain_url": "For example http://192.168.1.20:8765. Empty: no suggestions.",
+          "brain_token": "Leave empty to keep the token you entered before.",
+          "speak_suggestions": "Played on the room's ceiling speakers. Off: suggestions are only shown on the panels.",
+          "quiet_start": "No new suggestions between these hours.",
+          "voice_id": "Each person's own role, wherever they are. THEsmartHome sets up the voice assistants by itself: their speech-to-text (Whisper) keeps doing the words."
+        }
+      },
+      "role": {
+        "title": "Role for {name}",
+        "description": "How the assistant talks to the people in this room. It applies straight away. The roles are instructions to the AI, not a lock; turning off home control is a real limit.",
+        "data": {
+          "person": "Who is usually here (name)",
+          "child": "A child",
+          "age": "Age",
+          "roles": "Roles",
+          "instructions": "Own instructions",
+          "control": "May control the house"
+        },
+        "data_description": {
+          "instructions": "For example: Only help Lisa with her studies; never give the answer straight away.",
+          "control": "Off: lights, locks and everything else in the house cannot be controlled from this Satellite1."
+        }
+      },
+      "init": {
+        "title": "{name}",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "modules": "Modules (packages that are installed)",
+          "assistant": "Assistant (the house AI)",
+          "role": "Role (who is in the room and how the assistant talks)",
+          "reply": "Answers (where the assistant speaks)",
+          "satellite1": "Voice (wake word, sensitivity, assistant)",
+          "people": "People (who is speaking, and their role)",
+          "wake_word": "Wake word (record Hej huset)",
+          "new_owner": "New owner (forget every voice)"
+        }
+      },
+      "reply": {
+        "title": "Answers from {name}",
+        "description": "Where the assistant speaks its answers. The room's ceiling speakers are found by themselves: a Music Assistant speaker in the same room (now: {speaker}). Music is lowered while it speaks. Timers still ring on the Satellite1.",
+        "data": {
+          "reply": "Answer in",
+          "speaker": "Speaker"
+        },
+        "data_description": {
+          "speaker": "Only for \"A speaker I choose\"."
+        }
+      },
+      "people": {
+        "title": "People",
+        "description": "A person recognised by their voice gets their own role, wherever they are in the house. Learn a voice from the notice under Settings → Repairs.",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "person_role": {
+        "title": "Role for {name}",
+        "description": "How the assistant talks to {name}, in every room. It applies straight away. The roles are instructions to the AI, not a lock; turning off home control is a real limit.",
+        "data": {
+          "child": "A child",
+          "age": "Age",
+          "roles": "Roles",
+          "instructions": "Own instructions",
+          "control": "May control the house"
+        }
+      },
+      "new_owner": {
+        "title": "New owner",
+        "description": "Forgets every voice profile and every person's role, and what the house has learned (history, habits, suggestions) on the Mac Studio. The house then learns from the new owners, from now on. For the whole handover (people, phones, cars, house code, accounts), use Admin › New owner on a wall panel. It cannot be undone.",
+        "data": {
+          "confirm": "Yes, forget the previous owners"
+        }
+      },
+      "wake_word": {
+        "title": "Record Hej huset",
+        "description": "Stand at a Satellite1. It asks you to say Hej huset about 20 times (normally, quietly, quickly, a few steps away) and then a few words that are not it. It takes about three minutes. Do it once per person in the household.\n\nRecorded so far: {recorded}\n\nThe recordings stay on the Mac Studio, in {folder}. Import that folder in the wake word trainer (Samples), and add these to Phrases to reject: {reject}.",
+        "data": {
+          "person": "Who is speaking",
+          "satellite": "Satellite1",
+          "delete": "Delete all recordings instead (when the training is done)"
+        }
+      },
+      "weather_values": {
+        "title": "{name}",
+        "description": "The values the house uses from the station:\n\n{values}\n\nPress Submit to look again, for example after a new sensor was added. Choose another station under Reconfigure."
+      }
+    },
+    "abort": {
+      "no_wallswitch": "The THEwallSwitch is not connected to Home Assistant. Check that it is online and added in ESPHome.",
+      "no_modules": "The controller has not found any modules. Check the cables and that every module has its own DIP address.",
+      "satellite1_offline": "The Satellite1 is not connected to Home Assistant. Check that it is online and added in ESPHome.",
+      "presence_on_panel": "Set up the Everything Presence Pro on a wall panel, under Admin › Devices: draw the room, its zones and the rest by touch there.",
+      "nothing_changed": "Nothing was changed.",
+      "brain_offline": "The brain on the Mac Studio does not answer, so nothing was forgotten.",
+      "wake_word_needs_brain": "Recording Hej huset needs the brain on the Mac Studio and Recognise who is speaking. Turn them on under Assistant.",
+      "brain_unreachable": "The brain on the Mac Studio does not answer.",
+      "wake_word_deleted": "The recordings of Hej huset have been deleted from the Mac Studio.",
+      "wake_word_too_few": "Only {positive} recordings of Hej huset from {name} reached the Mac Studio. Check that the Satellite1 uses the voice assistant with THEsmartHome as speech-to-text, and try again.",
+      "wake_word_recorded": "Thank you {name}. {positive} recordings of Hej huset and {negative} of other words are saved on the Mac Studio."
+    },
+    "error": {
+      "speaker_missing": "Choose a speaker.",
+      "cannot_connect": "Could not reach the brain at that address. Is it running on the Mac?",
+      "invalid_token": "The brain did not accept the token.",
+      "wake_word_choose": "Choose both a person and a Satellite1."
+    },
+    "progress": {
+      "wake_word": "Answer the Satellite1. It asks for Hej huset, and then for a few words that are not it."
+    }
+  },
+  "selector": {
+    "modules": {
+      "options": {
+        "presence": "Presence (Everything Presence One per room)",
+        "lighting": "Lighting (scenes and evening mode)",
+        "climate": "Climate (floor heating, ventilation)",
+        "energy": "Energy (electricity price, solar, battery)",
+        "security": "Security (alarm, locks, gate, cameras)",
+        "outdoor": "Outdoor (weather, pool, garden)",
+        "household": "Household (robot vacuum, lawn mower)",
+        "media": "Media (speakers, Follow me)",
+        "panels": "Wall panels",
+        "assistant": "Assistant (local AI, voice)"
+      }
+    },
+    "knob_category": {
+      "options": {
+        "volume": "Volume (turn: volume, press: play/pause)",
+        "light": "Lighting (turn: brightness, press: on/off)",
+        "cover": "Curtains (turn: position, press: open/close)",
+        "temperature": "Temperature (turn: set point)",
+        "color_temp": "Colour temperature (turn: warmer/cooler, press: on/off)",
+        "fan": "Fan speed (turn: speed, press: on/off)",
+        "event": "Own automation (events only)"
+      }
+    },
+    "held_category": {
+      "options": {
+        "none": "None",
+        "volume": "Volume (turn: volume, press: play/pause)",
+        "light": "Lighting (turn: brightness, press: on/off)",
+        "cover": "Curtains (turn: position, press: open/close)",
+        "temperature": "Temperature (turn: set point)",
+        "color_temp": "Colour temperature (turn: warmer/cooler, press: on/off)",
+        "fan": "Fan speed (turn: speed, press: on/off)",
+        "event": "Own automation (events only)"
+      }
+    },
+    "step_size": {
+      "options": {
+        "fine": "Fine (1 %)",
+        "normal": "Normal (4 %)",
+        "coarse": "Coarse (10 %)"
+      }
+    },
+    "toggle_category": {
+      "options": {
+        "on_off": "On/Off (L1 on, L2 off)",
+        "light": "Lighting (L1 on with brightness, L2 off)",
+        "cover": "Curtains/blinds (L1 open, L2 close)",
+        "scene": "Scene (L1 scene A, L2 scene B)",
+        "fan": "Fan/ventilation (L1 boost, L2 normal)",
+        "garage": "Garage door/gate (L1 open, L2 close)",
+        "house_mode": "House mode (L1 and L2 pick an option)",
+        "media": "Media (L1 play, L2 pause)",
+        "event": "Own automation (events only)"
+      }
+    },
+    "toggle_mode": {
+      "options": {
+        "position": "Position (L1 and L2 fixed)",
+        "flip": "Each flip switches"
+      }
+    },
+    "role": {
+      "options": {
+        "child": "Child (simple language, child-friendly)",
+        "homework": "Homework help (never the answer straight away, only hints and questions)",
+        "bedtime": "Bedtime (calm and short)"
+      }
+    },
+    "reply": {
+      "options": {
+        "room": "The room's ceiling speakers",
+        "speaker": "A speaker I choose",
+        "satellite": "The Satellite1's own speaker"
+      }
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Restart to load THEsmartHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "THEsmartHome changed its files ({added} added, {updated} updated, {removed} removed). Restart Home Assistant to load them?"
+          }
+        }
+      }
+    },
+    "missing_secrets": {
+      "title": "Fill in secrets.yaml for THEsmartHome",
+      "description": "THEsmartHome added placeholder values to secrets.yaml for: {keys}. Replace them with your own values and restart Home Assistant."
+    },
+    "configuration_not_updated": {
+      "title": "Add THEsmartHome to configuration.yaml",
+      "description": "configuration.yaml already sets these keys in another way, so THEsmartHome did not change it. Make sure it contains:\n\n```yaml\n{lines}\n```"
+    },
+    "config_check_failed": {
+      "title": "THEsmartHome: configuration check failed",
+      "description": "The configuration check found errors. Fix them before you restart:\n\n{errors}"
+    },
+    "restored": {
+      "title": "THEsmartHome: configuration.yaml restored",
+      "description": "The configuration check failed after THEsmartHome changed configuration.yaml, so it was restored from {backup}. Errors:\n\n{errors}"
+    },
+    "wallswitch_new_module": {
+      "title": "THEwallSwitch: new {module} on {address}",
+      "description": "{controller} has found a {module} at address {address}. Set it up under Settings → Devices & services → THEsmartHome → {controller} → Configure."
+    },
+    "wallswitch_missing_module": {
+      "title": "THEwallSwitch: {name} not found",
+      "description": "{controller} no longer finds the module on address {address} ({name}). Check the cable and the DIP switch. The settings are kept until the module is back."
+    },
+    "wallswitch_toggle_fault": {
+      "title": "THEwallSwitch: check the wiring of {name}",
+      "description": "Toggle {toggle} on address {address} has no contact closed, or both. Check the wires to COM, L1 and L2. The toggle switches nothing until it is fixed."
+    },
+    "pipeline_prefer_local": {
+      "title": "THEsmartHome: let THEsmartHome answer simple commands",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Turn off \"Prefer handling commands locally\"",
+            "description": "The assistant {pipelines} uses THEsmartHome but answers simple commands such as \"turn on the light\" itself first. Those answers then come from the Satellite1 and not from the ceiling speakers. THEsmartHome answers them in the same way, so nothing else changes. Turn the setting off?"
+          }
+        }
+      }
+    },
+    "voice_enroll": {
+      "title": "Learn {name}'s voice",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Learn {name}'s voice",
+            "description": "{name} stands by a Satellite1 and reads each phrase aloud when it is asked for, about 3 minutes. The Satellite1's assistant must use THEsmartHome as its speech-to-text.\n\n{phrases}",
+            "data": {
+              "satellite": "Satellite1"
+            }
+          },
+          "record": {
+            "title": "Learn {name}'s voice",
+            "description": "Ask {name} to read each phrase aloud when the Satellite1 says it.\n\n{phrases}"
+          },
+          "finish": {
+            "title": "Learn {name}'s voice"
+          }
+        },
+        "progress": {
+          "record": "Ask {name} to read each phrase aloud when the Satellite1 says it.\n\n{phrases}"
+        },
+        "abort": {
+          "too_few": "Only {count} phrases were heard. Check that the Satellite1's assistant uses THEsmartHome as its speech-to-text, and try again."
+        }
+      }
+    },
+    "companions_manual": {
+      "title": "Add the ESPHome and Music Assistant apps yourself",
+      "description": "Apps can only be installed by THEsmartHome on Home Assistant OS. Install {apps} yourself (for example in Docker, see each project's documentation) and then add the Music Assistant integration under Settings > Devices & services."
+    },
+    "panels_restart": {
+      "title": "Restart to move the wall panels into THEsmartHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "The wall panels and THEtv are now part of THEsmartHome. After a restart they are listed under THEsmartHome, with their rooms, names and settings, and THEhomeDisplay is gone. The panels keep working meanwhile. Restart Home Assistant now?"
+          }
+        }
+      }
+    },
+    "renamed_restart": {
+      "title": "Restart to finish moving to THEsmartHome",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "THEopenHome has moved to THEsmartHome. A restart loads THEsmartHome's packages under their new names. Restart Home Assistant now?"
+          }
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "suggestion": {
+        "name": "Assistant suggestion"
+      },
+      "wake_word": {
+        "name": "Wake word"
+      },
+      "cpu_temperature": {
+        "name": "CPU temperature"
+      },
+      "booted": {
+        "name": "Started"
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "thread": {
+        "name": "Thread border router",
+        "state": {
+          "running": "Running",
+          "starting": "Starting",
+          "no_radio": "No Thread radio",
+          "no_firmware": "nRF52840 without OpenThread firmware"
+        }
+      }
+    },
+    "button": {
+      "suggestion_accept": {
+        "name": "Suggestion: Do it"
+      },
+      "suggestion_dismiss": {
+        "name": "Suggestion: Not now"
+      },
+      "restart": {
+        "name": "Restart"
+      },
+      "shutdown": {
+        "name": "Shut down"
+      },
+      "reload": {
+        "name": "Reload screen"
+      },
+      "tv_power_on": {
+        "name": "Turn on"
+      },
+      "tv_power_off": {
+        "name": "Turn off"
+      },
+      "tv_restore_home": {
+        "name": "Restore the TV (remove THEtv)"
+      }
+    },
+    "stt": {
+      "speech_to_text": {
+        "name": "Speech-to-text with voice recognition"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "tv_screen": {
+        "name": "Screen"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
+    "select": {
+      "orientation": {
+        "name": "Orientation",
+        "state": {
+          "portrait": "Portrait",
+          "landscape": "Landscape"
+        }
+      },
+      "room": {
+        "name": "Room"
+      },
+      "layout": {
+        "name": "Layout",
+        "state": {
+          "standard": "Standard",
+          "entre": "Entrance",
+          "sovrum": "Bedroom"
+        }
+      }
+    },
+    "switch": {
+      "screen": {
+        "name": "Screen"
+      },
+      "bt_proxy": {
+        "name": "Bluetooth proxy"
+      }
+    },
+    "update": {
+      "agent": {
+        "name": "Panel agent"
+      }
+    },
+    "text": {
+      "bt_proxy_name": {
+        "name": "Bluetooth proxy name"
+      }
+    }
+  },
+  "services": {
+    "suggestion_answer": {
+      "name": "Answer the suggestion",
+      "description": "Do it or Not now for the house AI's suggestion.",
+      "fields": {
+        "id": {
+          "name": "Suggestion",
+          "description": "The id attribute of the suggestion sensor."
+        },
+        "answer": {
+          "name": "Answer",
+          "description": "accept carries out the suggestion; dismiss says not now."
+        }
+      }
+    },
+    "get_to_know": {
+      "name": "Get to know a person",
+      "description": "Used by the wall panels: a person reads sentences and says the wake word to a Satellite1. Nothing is kept until the step finish.",
+      "fields": {
+        "step": {
+          "name": "Step",
+          "description": "start, sentence, wake_word, finish or cancel."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The person's name (step start)."
+        },
+        "area": {
+          "name": "Room",
+          "description": "The panel's room: the Satellite1 there listens (step start)."
+        },
+        "satellite": {
+          "name": "Satellite",
+          "description": "A voice satellite to listen with, instead of the one in the room."
+        },
+        "session": {
+          "name": "Session",
+          "description": "What step start returned."
+        },
+        "seconds": {
+          "name": "Seconds",
+          "description": "How long to listen for the wake word (step wake_word)."
+        }
+      }
+    },
+    "optimize_wake_word": {
+      "name": "Optimize the wake word",
+      "description": "Build a new version of Hej huset from everyone's recordings on the Mac Studio, and install it on the Satellite1s.",
+      "fields": {
+        "when": {
+          "name": "When",
+          "description": "night installs it at 03:00; now installs it as soon as it is ready."
+        }
+      }
+    },
+    "new_owner": {
+      "name": "New owner",
+      "description": "Forget every voice, every person's role and what the house has learned, and start learning again from now on. Used by the wall panels' handover."
+    },
+    "new_house_code": {
+      "name": "New house code",
+      "description": "Makes a new one-time house code for the panels, for a forgotten code or a lost one-time code. The code is shown here, once. It unlocks Admin, and the panel then asks for a code of your own."
+    }
+  }
+}

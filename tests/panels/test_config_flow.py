@@ -9,12 +9,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
-from custom_components.theopenhome.panels.installer import InstallError
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.installer import InstallError
 
 
 async def _start(hass: HomeAssistant, kind: str):  # noqa: ANN202
-    """Settings > Devices & services > THEopenHome > Add device: a wall panel or a THEtv."""
+    """Settings > Devices & services > THEsmartHome > Add device: a wall panel or a THEtv."""
     from homeassistant.config_entries import ConfigEntryDisabler
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -40,7 +40,7 @@ async def test_add_by_address(hass: HomeAssistant, mock_install: AsyncMock) -> N
         result["flow_id"],
         {"host": "Kitchen-Panel.local", "username": "pi", "password": "secret"},
     )
-    with patch("custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True):
+    with patch("custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True):
         result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Kitchen panel"
@@ -59,7 +59,7 @@ async def test_add_by_address(hass: HomeAssistant, mock_install: AsyncMock) -> N
 async def test_wrong_password_asks_again(hass: HomeAssistant) -> None:
     result = await _start(hass, "panel")
     with patch(
-        "custom_components.theopenhome.panels.config_flow.async_install",
+        "custom_components.thesmarthome.panels.config_flow.async_install",
         side_effect=InstallError("invalid_auth"),
     ):
         result = await hass.config_entries.flow.async_configure(
@@ -74,7 +74,7 @@ async def test_wrong_password_asks_again(hass: HomeAssistant) -> None:
 async def test_install_failure_aborts_with_log(hass: HomeAssistant) -> None:
     result = await _start(hass, "panel")
     with patch(
-        "custom_components.theopenhome.panels.config_flow.async_install",
+        "custom_components.thesmarthome.panels.config_flow.async_install",
         side_effect=InstallError("install_failed", "E: Unable to locate package cage"),
     ):
         result = await hass.config_entries.flow.async_configure(
@@ -98,7 +98,7 @@ async def test_found_on_network(hass: HomeAssistant, mock_install: AsyncMock) ->
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"name": "Entré", "username": "pi", "password": "pw"}
     )
-    with patch("custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True):
+    with patch("custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True):
         result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Entré"
@@ -112,7 +112,7 @@ async def test_found_again_updates_address(hass: HomeAssistant, mock_install: As
     entry = MockConfigEntry(domain=ENTRY_DOMAIN, unique_id="panel-entre", data={"kind": "panel", "panel_id": "panel-entre", "host": "10.0.50.22"})
     entry.add_to_hass(hass)
     info = DhcpServiceInfo(ip="10.0.50.99", hostname="panel-entre", macaddress="2ccf67000002")
-    with patch("custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True):
+    with patch("custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True):
         result = await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_DHCP}, data=info)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
@@ -129,7 +129,7 @@ async def test_install_again_keeps_the_panel(hass: HomeAssistant, mock_install: 
         data={"kind": "panel", "panel_id": "panel-kok", "host": "10.0.50.21", "mac": "2c:cf:67:00:00:01", "host_key": "SHA256:old"},
     )
     entry.add_to_hass(hass)
-    with patch("custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True):
+    with patch("custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True):
         result = await entry.start_reconfigure_flow(hass)
         assert result["step_id"] == "panel_reconfigure"
         result = await hass.config_entries.flow.async_configure(
@@ -146,13 +146,13 @@ async def test_install_again_keeps_the_panel(hass: HomeAssistant, mock_install: 
 
 
 async def test_tv_found_on_the_network(hass: HomeAssistant, aioclient_mock, hass_owner_user) -> None:  # noqa: ANN001
-    """A Nova TV: found by zeroconf, the code on its screen, its room, and its power button."""
+    """A THEtv TV: found by zeroconf, the code on its screen, its room, and its power button."""
     from homeassistant.config_entries import SOURCE_ZEROCONF
     from homeassistant.helpers import area_registry as ar
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-    from custom_components.theopenhome.panels.tvs import DATA_TVS
+    from custom_components.thesmarthome.panels.tvs import DATA_TVS
 
     hass.config.internal_url = "http://192.168.1.10:8123"
     area = ar.async_get(hass).async_create("Vardagsrum")
@@ -167,12 +167,12 @@ async def test_tv_found_on_the_network(hass: HomeAssistant, aioclient_mock, hass
 
     aioclient_mock.post("http://192.168.1.40:4940/api/ha/pair/finish", side_effect=finish)
     info = ZeroconfServiceInfo(
-        ip_address=__import__("ipaddress").ip_address("192.168.1.40"), ip_addresses=[], port=4940, hostname="nova.local.",
+        ip_address=__import__("ipaddress").ip_address("192.168.1.40"), ip_addresses=[], port=4940, hostname="thetv-app.local.",
         type="_thetv._tcp.local.", name="Vardagsrum._thetv._tcp.local.", properties={"id": "ab12cd34", "name": "Vardagsrum"},
     )
-    with patch("custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True):
+    with patch("custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True):
         await __import__("homeassistant.setup", fromlist=["x"]).async_setup_component(hass, "http", {})
-        from custom_components.theopenhome.panels import _async_setup_shared
+        from custom_components.thesmarthome.panels import _async_setup_shared
 
         await _async_setup_shared(hass)
         result = await hass.config_entries.flow.async_init(ENTRY_DOMAIN, context={"source": SOURCE_ZEROCONF}, data=info)
@@ -236,13 +236,13 @@ async def test_tv_power_paired_again(hass: HomeAssistant) -> None:
     from homeassistant.config_entries import SOURCE_RECONFIGURE
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-    from custom_components.theopenhome.panels.tvs import DATA_TVS
+    from custom_components.thesmarthome.panels.tvs import DATA_TVS
 
     entry = MockConfigEntry(domain=ENTRY_DOMAIN, title="THEtv Sovrum", unique_id="tv-ef56",
                             data={"kind": "tv", "tv_id": "ef56", "host": "192.168.1.41", "port": 4940})
     entry.add_to_hass(hass)
     await __import__("homeassistant.setup", fromlist=["x"]).async_setup_component(hass, "http", {})
-    from custom_components.theopenhome.panels import _async_setup_shared
+    from custom_components.thesmarthome.panels import _async_setup_shared
 
     await _async_setup_shared(hass)
     tvs = hass.data[DOMAIN][DATA_TVS]
@@ -287,7 +287,7 @@ async def test_many_panels_share_one_card(hass: HomeAssistant, mock_install: Asy
     result = await flows.async_configure(first["flow_id"], {"panels": ["kok-panel", "hall-panel"]})
     assert result["step_id"] == "credentials_many"
     result = await flows.async_configure(first["flow_id"], {"username": "pi", "password": "pw"})
-    with patch("custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True):
+    with patch("custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True):
         result = await _finish(hass, result)
         await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -300,7 +300,7 @@ async def test_many_panels_share_one_card(hass: HomeAssistant, mock_install: Asy
 
 async def test_some_panels_fail(hass: HomeAssistant) -> None:
     """One panel installs, one does not: the one that did is added, and the result says which failed."""
-    from custom_components.theopenhome.panels.installer import InstallResult
+    from custom_components.thesmarthome.panels.installer import InstallResult
 
     async def install(hass, host, user, password, panel_id):  # noqa: ANN001, ANN202
         if panel_id == "hall-panel":
@@ -318,8 +318,8 @@ async def test_some_panels_fail(hass: HomeAssistant) -> None:
     )
     result = await flows.async_configure(first["flow_id"], {})
     result = await flows.async_configure(first["flow_id"], {"panels": ["kok-panel", "hall-panel"]})
-    with patch("custom_components.theopenhome.panels.config_flow.async_install", side_effect=install), patch(
-        "custom_components.theopenhome.panels.async_setup_panel_entry", return_value=True
+    with patch("custom_components.thesmarthome.panels.config_flow.async_install", side_effect=install), patch(
+        "custom_components.thesmarthome.panels.async_setup_panel_entry", return_value=True
     ):
         result = await flows.async_configure(first["flow_id"], {"username": "pi", "password": "pw"})
         result = await _finish(hass, result)
@@ -337,7 +337,7 @@ async def test_many_tvs_share_one_card(hass: HomeAssistant, aioclient_mock) -> N
 
     def tv(n: int) -> ZeroconfServiceInfo:
         return ZeroconfServiceInfo(
-            ip_address=ip_address(f"192.168.1.4{n}"), ip_addresses=[], port=4940, hostname=f"nova{n}.local.",
+            ip_address=ip_address(f"192.168.1.4{n}"), ip_addresses=[], port=4940, hostname=f"thetv{n}.local.",
             type="_thetv._tcp.local.", name=f"TV{n}._thetv._tcp.local.", properties={"id": f"tv{n}", "name": f"TV {n}"},
         )
 

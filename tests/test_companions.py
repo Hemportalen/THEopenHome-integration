@@ -11,9 +11,9 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome import companions
-from custom_components.theopenhome.companions import async_run as real_run
-from custom_components.theopenhome.const import (
+from custom_components.thesmarthome import companions
+from custom_components.thesmarthome.companions import async_run as real_run
+from custom_components.thesmarthome.const import (
     COMPANIONS_DONE,
     CONF_COMPANIONS,
     CONF_KIND,
@@ -23,7 +23,7 @@ from custom_components.theopenhome.const import (
     KIND_HOUSE,
     PAYLOAD_DIR,
 )
-from custom_components.theopenhome.installer import SyncResult, install_integrations
+from custom_components.thesmarthome.installer import SyncResult, install_integrations
 
 # --- the bundled integration ------------------------------------------------------
 

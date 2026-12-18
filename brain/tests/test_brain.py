@@ -7,10 +7,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from theopenhome_brain.engine import Brain
-from theopenhome_brain.habits import WEEKDAY, find_habits
-from theopenhome_brain.server import make_app
-from theopenhome_brain.store import Entity, Store
+from thesmarthome_brain.engine import Brain
+from thesmarthome_brain.habits import WEEKDAY, find_habits
+from thesmarthome_brain.server import make_app
+from thesmarthome_brain.store import Entity, Store
 
 TZ = ZoneInfo("Europe/Stockholm")
 LIGHT = "light.kok_tak"
@@ -205,7 +205,7 @@ async def test_new_owner_forgets_the_memory(client) -> None:
 
 # ------------------------------------------------------------------ voices
 
-from theopenhome_brain.voice import Voices  # noqa: E402
+from thesmarthome_brain.voice import Voices  # noqa: E402
 
 
 def fake_embed(pcm: bytes) -> list[float]:
@@ -290,7 +290,7 @@ async def test_wake_word_recordings(aiohttp_client, tmp_path) -> None:
 
 
 def test_wake_word_recordings_in_the_same_millisecond(tmp_path) -> None:
-    from theopenhome_brain.wakeword import WakeWordSamples
+    from thesmarthome_brain.wakeword import WakeWordSamples
 
     samples = WakeWordSamples(tmp_path)
     first = samples.add("hej_huset", "positive", "person.lisa", speech(1, 1.0), now=1000.0)
@@ -364,7 +364,7 @@ async def _optimise(client, auth, when="night"):
 async def test_optimising_the_wake_word(aiohttp_client, tmp_path) -> None:
     import sys
 
-    from theopenhome_brain.optimize import Optimizer
+    from thesmarthome_brain.optimize import Optimizer
 
     script = tmp_path / "trainer.py"
     script.write_text(TRAINER)
@@ -392,7 +392,7 @@ async def test_optimising_the_wake_word(aiohttp_client, tmp_path) -> None:
 
 
 async def test_optimising_needs_a_trainer(aiohttp_client, tmp_path) -> None:
-    from theopenhome_brain.optimize import Optimizer
+    from thesmarthome_brain.optimize import Optimizer
 
     brain = Brain(Store(tmp_path / "brain.db"), FakeAI({"suggest": False}))
     client = await aiohttp_client(make_app(brain, "hemligt", optimizer=Optimizer(tmp_path, "")))
@@ -404,7 +404,7 @@ async def test_optimising_needs_a_trainer(aiohttp_client, tmp_path) -> None:
 def test_remaining_time_from_progress(tmp_path) -> None:
     import time
 
-    from theopenhome_brain.optimize import Optimizer, better
+    from thesmarthome_brain.optimize import Optimizer, better
 
     optimizer = Optimizer(tmp_path, "x")
     optimizer.state = {"state": "running", "started": time.time() - 100, "progress": 0.25, "eta": None}

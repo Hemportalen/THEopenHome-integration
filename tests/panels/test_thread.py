@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels.thread import async_add_border_router
+from custom_components.thesmarthome.panels.thread import async_add_border_router
 
 
 async def test_adds_border_router(hass: HomeAssistant) -> None:

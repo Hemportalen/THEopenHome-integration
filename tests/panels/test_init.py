@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome.panels.const import DOMAIN, ENTRY_DOMAIN
+from custom_components.thesmarthome.panels.const import DOMAIN, ENTRY_DOMAIN
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ async def test_panel_is_a_device_with_entities(hass: HomeAssistant, panel: MockC
     device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, "panel-entre")})
     assert device is not None
     assert device.name == "Entré"
-    assert device.manufacturer == "THEopenHome"
+    assert device.manufacturer == "THEsmartHome"
     assert (dr.CONNECTION_NETWORK_MAC, "2c:cf:67:00:00:02") in device.connections
 
     entities = {e.unique_id: e for e in er.async_entries_for_device(er.async_get(hass), device.id)}
@@ -76,14 +76,14 @@ async def test_brightness_and_orientation_are_panel_settings(hass: HomeAssistant
 
 async def test_ui_is_served(hass: HomeAssistant, panel: MockConfigEntry, hass_client_no_auth: Any) -> None:
     client = await hass_client_no_auth()
-    resp = await client.get("/theopenhome-panel/")
+    resp = await client.get("/thesmarthome-panel/")
     assert resp.status == 200
     html = await resp.text()
-    assert "theopenhome-panel" in html
+    assert "thesmarthome-panel" in html
     assert "./assets/panel.js" in html
-    resp = await client.get("/theopenhome-panel/assets/panel.js")
+    resp = await client.get("/thesmarthome-panel/assets/panel.js")
     assert resp.status == 200
-    resp = await client.get("/theopenhome-panel/agent/manifest.json")
+    resp = await client.get("/thesmarthome-panel/agent/manifest.json")
     assert resp.status == 200
 
 
@@ -175,7 +175,7 @@ async def test_removing_panel_forgets_settings(hass: HomeAssistant, panel: MockC
 
 
 async def test_bluetooth_proxy_name(hass: HomeAssistant, panel: MockConfigEntry) -> None:
-    from custom_components.theopenhome.panels.agent_link import effective_settings  # noqa: PLC0415
+    from custom_components.thesmarthome.panels.agent_link import effective_settings  # noqa: PLC0415
 
     entity_id = er.async_get(hass).async_get_entity_id("text", ENTRY_DOMAIN, "panel-entre_bt_proxy_name")
     assert hass.states.get(entity_id).state == "Entré Bluetooth"

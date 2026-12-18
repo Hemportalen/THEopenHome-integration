@@ -15,12 +15,12 @@ from homeassistant.helpers import intent
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.theopenhome import speakers
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
+from custom_components.thesmarthome import speakers
+from custom_components.thesmarthome.const import CONF_MODULES, DOMAIN
 
 MAC = "aa:bb:cc:dd:ee:22"
-CONVERSE = "custom_components.theopenhome.conversation.async_converse"
-WAIT = "custom_components.theopenhome.speakers.async_wait_until_spoken"
+CONVERSE = "custom_components.thesmarthome.conversation.async_converse"
+WAIT = "custom_components.thesmarthome.speakers.async_wait_until_spoken"
 CEILING = "media_player.kok_tak"
 
 
@@ -78,7 +78,7 @@ def _answer(text: str, follow_up: bool = False) -> conversation.ConversationResu
 
 async def _ask(hass: HomeAssistant, device_id: str, text: str = "Vad ska vi äta i dag?") -> conversation.ConversationResult:
     return await conversation.async_converse(
-        hass, text, None, Context(), language="sv", agent_id="conversation.theopenhome", device_id=device_id
+        hass, text, None, Context(), language="sv", agent_id="conversation.thesmarthome", device_id=device_id
     )
 
 
@@ -165,7 +165,7 @@ async def test_reply_options(hass: HomeAssistant) -> None:
 
 async def test_pipeline_that_answers_first_gets_a_repair(hass: HomeAssistant) -> None:
     await _setup(hass)
-    pipeline = SimpleNamespace(name="Hus", conversation_engine="conversation.theopenhome", prefer_local_intents=True)
+    pipeline = SimpleNamespace(name="Hus", conversation_engine="conversation.thesmarthome", prefer_local_intents=True)
     other = SimpleNamespace(name="Engelska", conversation_engine="conversation.home_assistant", prefer_local_intents=True)
 
     async def update(_hass, changed, *, prefer_local_intents):
@@ -175,10 +175,10 @@ async def test_pipeline_that_answers_first_gets_a_repair(hass: HomeAssistant) ->
     fake = SimpleNamespace(async_get_pipelines=lambda _hass: [pipeline, other], async_update_pipeline=update)
     hass.config.components.add("assist_pipeline")
     with patch.dict(sys.modules, {"homeassistant.components.assist_pipeline": fake}):
-        assert speakers.check_pipelines(hass, "conversation.theopenhome") == ["Hus"]
+        assert speakers.check_pipelines(hass, "conversation.thesmarthome") == ["Hus"]
         issue = ir.async_get(hass).async_get_issue(DOMAIN, "pipeline_prefer_local")
         assert issue is not None and issue.translation_placeholders == {"pipelines": "Hus"}
-        await speakers.async_fix_pipelines(hass, "conversation.theopenhome")
+        await speakers.async_fix_pipelines(hass, "conversation.thesmarthome")
     assert pipeline.prefer_local_intents is False
     assert other.prefer_local_intents is True
     assert ir.async_get(hass).async_get_issue(DOMAIN, "pipeline_prefer_local") is None
@@ -193,14 +193,14 @@ async def test_timer_rings_in_the_ceiling_speakers(hass: HomeAssistant) -> None:
 
     hass.config.language = "sv"
     _sat, device_id, calls = await _setup(hass)
-    hass.bus.async_fire("esphome.theopenhome_timer", {"device_id": device_id, "state": "ringing", "name": "pasta"})
+    hass.bus.async_fire("esphome.thesmarthome_timer", {"device_id": device_id, "state": "ringing", "name": "pasta"})
     await hass.async_block_till_done()
     assert calls[0].data["media_player_entity_id"] == CEILING
     assert calls[0].data["message"] == "Timern pasta är klar."
     async_fire_time_changed(hass, dt_util.utcnow() + __import__("datetime").timedelta(seconds=10))
     await hass.async_block_till_done()
     assert len(calls) == 2  # again, until it is stopped
-    hass.bus.async_fire("esphome.theopenhome_timer", {"device_id": device_id, "state": "stopped"})
+    hass.bus.async_fire("esphome.thesmarthome_timer", {"device_id": device_id, "state": "stopped"})
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + __import__("datetime").timedelta(seconds=30))
     await hass.async_block_till_done()
@@ -216,14 +216,14 @@ async def test_timer_without_a_speaker_rings_on_the_satellite(hass: HomeAssistan
     async def ring(call: ServiceCall) -> None:
         rung.append(call)
 
-    hass.services.async_register("esphome", "satellite1_kitchen_theopenhome_ring_here", ring)
-    hass.bus.async_fire("esphome.theopenhome_timer", {"device_id": device_id, "state": "ringing", "name": ""})
+    hass.services.async_register("esphome", "satellite1_kitchen_thesmarthome_ring_here", ring)
+    hass.bus.async_fire("esphome.thesmarthome_timer", {"device_id": device_id, "state": "ringing", "name": ""})
     await hass.async_block_till_done()
     assert calls == [] and len(rung) == 1
 
 
 async def test_timer_message() -> None:
-    from custom_components.theopenhome.timers import message
+    from custom_components.thesmarthome.timers import message
 
     assert message("", "sv") == "Timern är klar."
     assert message("tvätt", "en") == "The tvätt timer is done."

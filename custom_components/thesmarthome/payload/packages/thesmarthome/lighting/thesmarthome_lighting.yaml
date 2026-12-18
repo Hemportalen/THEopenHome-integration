@@ -1,0 +1,377 @@
+# THEsmartHome – Lighting
+#
+# Lights follow presence and the time of day, per room. Rooms are Home Assistant
+# areas; every light in an area is used, so nothing has to be named here.
+#
+# - A room gets presence and it is dark: its lights turn on, at the brightness and
+#   colour temperature of the current phase (day, evening, night).
+# - A room has been empty for the vacancy delay (presence package): its lights turn off.
+# - The phase changes: lights that are on fade to the new brightness and colour.
+# - Evening mode: lights with the label thesmarthome_evening (window lamps, wall lights)
+#   turn on when the evening starts and off when the night starts.
+# - Scenes per room for the panels and voice: script.thesmarthome_lighting_scene.
+#
+# Labels (Settings → Labels):
+#   thesmarthome_manual   a light that presence and phases never touch (scenes still do)
+#   thesmarthome_evening  a light that is on during the evening
+#   thesmarthome_garden   outdoor lighting, handled by the outdoor package
+#
+# Dark means: the room's illuminance sensor is below the threshold. A room without
+# one counts as dark when the sun is below the set elevation. The Everything Presence
+# One's own light sensor is never used (any device whose model or entity ID says EP1).
+# Which light sensors to use is not decided yet; any sensor with device class
+# illuminance in the room works.
+#
+# Pause all automatic lighting with input_boolean.thesmarthome_lighting_paused.
+# Uses input_select.thesmarthome_house_mode from core and the events from presence.
+
+input_boolean:
+  thesmarthome_lighting_paused:
+    name: "THEsmartHome lighting paused"
+    icon: mdi:lightbulb-off-outline
+
+input_number:
+  thesmarthome_lighting_lux_threshold:
+    name: "THEsmartHome dark below"
+    icon: mdi:brightness-5
+    min: 0
+    max: 500
+    step: 5
+    unit_of_measurement: lx
+    mode: box
+  thesmarthome_lighting_sun_elevation:
+    name: "THEsmartHome dark when the sun is below"
+    icon: mdi:weather-sunset-down
+    min: -10
+    max: 20
+    step: 1
+    unit_of_measurement: "°"
+    mode: box
+  thesmarthome_lighting_day_brightness:
+    name: "THEsmartHome brightness day"
+    icon: mdi:brightness-7
+    min: 1
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+  thesmarthome_lighting_evening_brightness:
+    name: "THEsmartHome brightness evening"
+    icon: mdi:brightness-6
+    min: 1
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+  thesmarthome_lighting_night_brightness:
+    name: "THEsmartHome brightness night"
+    icon: mdi:brightness-4
+    min: 1
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+  thesmarthome_lighting_day_kelvin:
+    name: "THEsmartHome colour temperature day"
+    icon: mdi:thermometer-lines
+    min: 2000
+    max: 6500
+    step: 100
+    unit_of_measurement: K
+    mode: box
+  thesmarthome_lighting_evening_kelvin:
+    name: "THEsmartHome colour temperature evening"
+    icon: mdi:thermometer-lines
+    min: 2000
+    max: 6500
+    step: 100
+    unit_of_measurement: K
+    mode: box
+  thesmarthome_lighting_night_kelvin:
+    name: "THEsmartHome colour temperature night"
+    icon: mdi:thermometer-lines
+    min: 2000
+    max: 6500
+    step: 100
+    unit_of_measurement: K
+    mode: box
+
+template:
+  - sensor:
+      # day, evening or night, with the brightness and colour temperature to use.
+      - name: "THEsmartHome lighting phase"
+        unique_id: thesmarthome_lighting_phase
+        icon: >
+          {{ {'day': 'mdi:white-balance-sunny', 'evening': 'mdi:weather-sunset',
+              'night': 'mdi:weather-night'}[this.state] | default('mdi:lightbulb-auto') }}
+        state: >
+          {%- if is_state('input_select.thesmarthome_house_mode', 'night') -%}
+            night
+          {%- elif state_attr('sun.sun', 'elevation') is number
+               and state_attr('sun.sun', 'elevation') < states('input_number.thesmarthome_lighting_sun_elevation') | float(3) -%}
+            evening
+          {%- else -%}
+            day
+          {%- endif -%}
+        attributes:
+          brightness_pct: >
+            {%- set p = 'night' if is_state('input_select.thesmarthome_house_mode', 'night')
+                else ('evening' if (state_attr('sun.sun', 'elevation') or 0) < states('input_number.thesmarthome_lighting_sun_elevation') | float(3) else 'day') -%}
+            {{ states('input_number.thesmarthome_lighting_' ~ p ~ '_brightness') | int(100) }}
+          color_temp_kelvin: >
+            {%- set p = 'night' if is_state('input_select.thesmarthome_house_mode', 'night')
+                else ('evening' if (state_attr('sun.sun', 'elevation') or 0) < states('input_number.thesmarthome_lighting_sun_elevation') | float(3) else 'day') -%}
+            {{ states('input_number.thesmarthome_lighting_' ~ p ~ '_kelvin') | int(3000) }}
+
+script:
+  thesmarthome_lighting_scene:
+    alias: "THEsmartHome – Ljusscen"
+    description: Sets a lighting scene in a room. Uses every light in the room, also manual ones.
+    mode: parallel
+    max: 20
+    fields:
+      area:
+        name: Room
+        required: true
+        selector:
+          area:
+      scene:
+        name: Scene
+        required: true
+        default: cozy
+        selector:
+          select:
+            options:
+              - auto
+              - bright
+              - cozy
+              - dim
+              - movie
+              - night
+              - "off"
+      transition:
+        name: Transition
+        default: 2
+        selector:
+          number:
+            min: 0
+            max: 60
+            unit_of_measurement: s
+    sequence:
+      - variables:
+          lights: "{{ area_entities(area) | select('match', 'light\\.') | list }}"
+          phase: "{{ states('sensor.thesmarthome_lighting_phase') }}"
+          scenes:
+            bright: { brightness_pct: 100, color_temp_kelvin: 4000 }
+            cozy: { brightness_pct: 45, color_temp_kelvin: 2700 }
+            dim: { brightness_pct: 20, color_temp_kelvin: 2400 }
+            movie: { brightness_pct: 5, color_temp_kelvin: 2200 }
+            night: { brightness_pct: 3, color_temp_kelvin: 2200 }
+          settings: >
+            {%- if scene == 'auto' -%}
+              {{ {'brightness_pct': state_attr('sensor.thesmarthome_lighting_phase', 'brightness_pct') | int(80),
+                  'color_temp_kelvin': state_attr('sensor.thesmarthome_lighting_phase', 'color_temp_kelvin') | int(3000)} }}
+            {%- else -%}
+              {{ scenes.get(scene, {}) }}
+            {%- endif -%}
+      - condition: template
+        value_template: "{{ lights | count > 0 }}"
+      - if: "{{ scene == 'off' }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              transition: "{{ transition | default(2) }}"
+        else:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              brightness_pct: "{{ settings.brightness_pct }}"
+              color_temp_kelvin: "{{ settings.color_temp_kelvin }}"
+              transition: "{{ transition | default(2) }}"
+
+  thesmarthome_lighting_all_off:
+    alias: "THEsmartHome – Släck allt"
+    description: Turns off every light in the house, except lights with the label thesmarthome_security.
+    mode: single
+    sequence:
+      - variables:
+          lights: >
+            {{ states.light | selectattr('state', 'eq', 'on') | map(attribute='entity_id')
+               | reject('in', label_entities('thesmarthome_security')) | list }}
+      - if: "{{ lights | count > 0 }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              transition: 3
+
+automation:
+  - id: thesmarthome_lighting_defaults
+    alias: "THEsmartHome – Belysning: standardvärden"
+    description: Sets the lighting helpers once, the first time the package starts.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'lighting' not in (state_attr('sensor.thesmarthome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 2
+      - repeat:
+          for_each:
+            - { entity: input_number.thesmarthome_lighting_lux_threshold, value: 40 }
+            - { entity: input_number.thesmarthome_lighting_sun_elevation, value: 3 }
+            - { entity: input_number.thesmarthome_lighting_day_brightness, value: 100 }
+            - { entity: input_number.thesmarthome_lighting_evening_brightness, value: 60 }
+            - { entity: input_number.thesmarthome_lighting_night_brightness, value: 8 }
+            - { entity: input_number.thesmarthome_lighting_day_kelvin, value: 4000 }
+            - { entity: input_number.thesmarthome_lighting_evening_kelvin, value: 2700 }
+            - { entity: input_number.thesmarthome_lighting_night_kelvin, value: 2200 }
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: "{{ repeat.item.entity }}"
+              data:
+                value: "{{ repeat.item.value }}"
+      - event: thesmarthome_defaults_applied
+        event_data:
+          package: lighting
+
+  - id: thesmarthome_lighting_presence
+    alias: "THEsmartHome – Belysning efter närvaro"
+    description: Turns a room's lights on when it gets presence and it is dark, and off when it has been empty.
+    mode: parallel
+    max: 30
+    triggers:
+      - trigger: event
+        id: occupied
+        event_type: thesmarthome_area_occupied
+      - trigger: event
+        id: vacant
+        event_type: thesmarthome_area_vacant
+    conditions:
+      - condition: state
+        entity_id: input_boolean.thesmarthome_lighting_paused
+        state: "off"
+    actions:
+      - variables:
+          area: "{{ trigger.event.data.area }}"
+          lights: >
+            {{ area_entities(area) | select('match', 'light\\.')
+               | reject('in', label_entities('thesmarthome_manual'))
+               | reject('in', label_entities('thesmarthome_garden')) | list }}
+          lux: >
+            {%- set ns = namespace(v=[]) -%}
+            {%- for s in states.sensor | selectattr('entity_id', 'in', area_entities(area))
+                if s.attributes.device_class == 'illuminance' and is_number(s.state)
+                and not s.entity_id.startswith('sensor.ep1_')
+                and 'Everything Presence' not in (device_attr(s.entity_id, 'model') or '') -%}
+              {%- set ns.v = ns.v + [s.state | float] -%}
+            {%- endfor -%}
+            {{ ns.v }}
+          dark: >
+            {%- if lux | count > 0 -%}
+              {{ lux | min < states('input_number.thesmarthome_lighting_lux_threshold') | float(40) }}
+            {%- else -%}
+              {{ (state_attr('sun.sun', 'elevation') or 0) < states('input_number.thesmarthome_lighting_sun_elevation') | float(3) }}
+            {%- endif -%}
+      - condition: template
+        value_template: "{{ lights | count > 0 }}"
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: occupied
+              - "{{ dark }}"
+              - "{{ lights | select('is_state', 'on') | list | count == 0 }}"
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ lights }}"
+                data:
+                  brightness_pct: "{{ state_attr('sensor.thesmarthome_lighting_phase', 'brightness_pct') | int(80) }}"
+                  color_temp_kelvin: "{{ state_attr('sensor.thesmarthome_lighting_phase', 'color_temp_kelvin') | int(3000) }}"
+                  transition: 1
+          - conditions:
+              - condition: trigger
+                id: vacant
+            sequence:
+              - variables:
+                  on_lights: "{{ lights | select('is_state', 'on') | reject('in', label_entities('thesmarthome_evening')) | list }}"
+              - if: "{{ on_lights | count > 0 }}"
+                then:
+                  - action: light.turn_off
+                    target:
+                      entity_id: "{{ on_lights }}"
+                    data:
+                      transition: 5
+
+  - id: thesmarthome_lighting_phase
+    alias: "THEsmartHome – Belysning: dag, kväll, natt"
+    description: When the phase changes, lights that are on fade to its brightness and colour.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: sensor.thesmarthome_lighting_phase
+        not_from: [unknown, unavailable]
+        not_to: [unknown, unavailable]
+    conditions:
+      - condition: state
+        entity_id: input_boolean.thesmarthome_lighting_paused
+        state: "off"
+    actions:
+      - variables:
+          lights: >
+            {{ states.light | selectattr('state', 'eq', 'on') | map(attribute='entity_id')
+               | reject('in', label_entities('thesmarthome_manual'))
+               | reject('in', label_entities('thesmarthome_evening'))
+               | reject('in', label_entities('thesmarthome_garden')) | list }}
+      - if: "{{ lights | count > 0 }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              brightness_pct: "{{ state_attr('sensor.thesmarthome_lighting_phase', 'brightness_pct') | int(80) }}"
+              color_temp_kelvin: "{{ state_attr('sensor.thesmarthome_lighting_phase', 'color_temp_kelvin') | int(3000) }}"
+              transition: 60
+
+  - id: thesmarthome_lighting_evening
+    alias: "THEsmartHome – Kvällsläge"
+    description: Lights with the label thesmarthome_evening are on in the evening and off at night.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: sensor.thesmarthome_lighting_phase
+        not_from: [unknown, unavailable]
+        not_to: [unknown, unavailable]
+      - trigger: state
+        entity_id: input_select.thesmarthome_house_mode
+    conditions:
+      - condition: state
+        entity_id: input_boolean.thesmarthome_lighting_paused
+        state: "off"
+    actions:
+      - variables:
+          lights: "{{ label_entities('thesmarthome_evening') | select('match', 'light\\.') | list }}"
+          want_on: >
+            {{ is_state('sensor.thesmarthome_lighting_phase', 'evening')
+               and states('input_select.thesmarthome_house_mode') in ['home', 'vacation'] }}
+      - condition: template
+        value_template: "{{ lights | count > 0 }}"
+      - if: "{{ want_on }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              brightness_pct: "{{ state_attr('sensor.thesmarthome_lighting_phase', 'brightness_pct') | int(60) }}"
+              color_temp_kelvin: "{{ state_attr('sensor.thesmarthome_lighting_phase', 'color_temp_kelvin') | int(2700) }}"
+              transition: 30
+        else:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              transition: 30

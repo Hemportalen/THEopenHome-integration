@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.theopenhome.const import CONF_MODULES, DOMAIN
+from custom_components.thesmarthome.const import CONF_MODULES, DOMAIN
 
 MAC = "aa:bb:cc:dd:ee:01"
 ROLES = {"module": "Module", "button": "Button", "rotation": "Rotation", "toggle_1": "Toggle 1", "toggle_2": "Toggle 2"}
@@ -36,7 +36,7 @@ class FakeController:
             config_entry_id=self.esphome.entry_id,
             identifiers={("esphome", "ctrl")},
             connections={(dr.CONNECTION_NETWORK_MAC, MAC)},
-            manufacturer="THEopenHome",
+            manufacturer="THEsmartHome",
             model=model,
             name="THEwallSwitch a1b2c3",
         )
@@ -300,7 +300,7 @@ async def test_options_flow_without_controller(hass: HomeAssistant) -> None:
 
 async def test_controller_with_old_model_name(hass: HomeAssistant) -> None:
     """Firmware built before the rename reports "Wall Switch" and is still found."""
-    from custom_components.theopenhome.wallswitch import async_find_controllers
+    from custom_components.thesmarthome.wallswitch import async_find_controllers
 
     old = FakeController(hass, model="Wall Switch")
     assert old.device.id in async_find_controllers(hass)

@@ -1,0 +1,284 @@
+# THEsmartHome – Security
+#
+# Alarm modes (Alarmo), locks, gate and garage, cameras and licence plate recognition.
+# Codes and approved licence plates are stored in Home Assistant, never here.
+#
+# Alarm
+# - Install Alarmo and set the code (docs/setup.md). Its panel is
+#   alarm_control_panel.alarmo. Sensors, delays and sirens are set in Alarmo.
+# - The alarm sets the house mode (core): armed away → away, armed vacation →
+#   vacation, armed night → night, disarmed → home.
+# - Armed away or vacation: lights off, doors locked, garage closed, music paused.
+# - Triggered: every light on at full brightness, and a notification.
+#
+# Locks, gate and garage (found by domain and device class, nothing named here)
+# - Locks: every lock entity. Locked at night and when the alarm is armed.
+# - Garage: covers with device class garage. Gate: covers with device class gate.
+# - Left open for 15 minutes: a notification. Closed at night if
+#   input_boolean.thesmarthome_security_close_at_night is on.
+#
+# Licence plate recognition
+# - The camera system reads the plate and the panel integration compares it with the
+#   approved plates in Home Assistant's storage. It then fires:
+#     thesmarthome_plate_recognized  {approved: true|false, camera: camera.entrance}
+#   No plate is ever written to YAML, MQTT or the log by this package.
+# - Approved: the gate opens if input_boolean.thesmarthome_security_gate_auto_open is
+#   on and the alarm is not armed. Unknown: a notification.
+#
+# Labels (Settings → Labels):
+#   thesmarthome_security  a light that stays on when the house is armed (outdoor
+#                         security lighting); also skipped by "turn off everything"
+
+input_boolean:
+  thesmarthome_security_close_at_night:
+    name: "THEsmartHome close garage and gate at night"
+    icon: mdi:garage-lock
+  thesmarthome_security_gate_auto_open:
+    name: "THEsmartHome open gate for approved vehicles"
+    icon: mdi:gate-open
+
+template:
+  - binary_sensor:
+      - name: "THEsmartHome garage or gate open"
+        unique_id: thesmarthome_garage_or_gate_open
+        icon: mdi:garage-open-variant
+        device_class: opening
+        state: >
+          {{ states.cover | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'in', ['garage', 'gate'])
+             | selectattr('state', 'in', ['open', 'opening']) | list | count > 0 }}
+        attributes:
+          open: >
+            {{ states.cover | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'in', ['garage', 'gate'])
+               | selectattr('state', 'in', ['open', 'opening'])
+               | map(attribute='entity_id') | list }}
+
+      - name: "THEsmartHome doors unlocked"
+        unique_id: thesmarthome_doors_unlocked
+        icon: mdi:lock-open-variant
+        device_class: lock
+        state: "{{ states.lock | selectattr('state', 'in', ['unlocked', 'open', 'opening', 'unlocking']) | list | count > 0 }}"
+        attributes:
+          unlocked: >
+            {{ states.lock | selectattr('state', 'in', ['unlocked', 'open', 'opening', 'unlocking'])
+               | map(attribute='entity_id') | list }}
+
+      - name: "THEsmartHome doors open"
+        unique_id: thesmarthome_doors_open
+        icon: mdi:door-open
+        device_class: door
+        state: >
+          {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'in', ['door', 'garage_door'])
+             | selectattr('state', 'eq', 'on') | list | count > 0 }}
+        attributes:
+          open: >
+            {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'in', ['door', 'garage_door'])
+               | selectattr('state', 'eq', 'on') | map(attribute='entity_id') | list }}
+
+script:
+  thesmarthome_security_lock_all:
+    alias: "THEsmartHome – Lås alla dörrar"
+    mode: single
+    sequence:
+      - variables:
+          locks: "{{ states.lock | selectattr('state', 'in', ['unlocked', 'open']) | map(attribute='entity_id') | list }}"
+      - if: "{{ locks | count > 0 }}"
+        then:
+          - action: lock.lock
+            continue_on_error: true
+            target:
+              entity_id: "{{ locks }}"
+
+  thesmarthome_security_close_garage_and_gate:
+    alias: "THEsmartHome – Stäng garage och grind"
+    mode: single
+    sequence:
+      - variables:
+          covers: "{{ state_attr('binary_sensor.thesmarthome_garage_or_gate_open', 'open') or [] }}"
+      - if: "{{ covers | count > 0 }}"
+        then:
+          - action: cover.close_cover
+            continue_on_error: true
+            target:
+              entity_id: "{{ covers }}"
+
+  thesmarthome_security_open_gate:
+    alias: "THEsmartHome – Öppna grinden"
+    mode: single
+    sequence:
+      - variables:
+          gates: >
+            {{ states.cover | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'eq', 'gate')
+               | map(attribute='entity_id') | list }}
+      - if: "{{ gates | count > 0 }}"
+        then:
+          - action: cover.open_cover
+            continue_on_error: true
+            target:
+              entity_id: "{{ gates }}"
+
+automation:
+  - id: thesmarthome_security_defaults
+    alias: "THEsmartHome – Säkerhet: standardvärden"
+    description: Sets the security helpers once. Automatic closing and opening start off.
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ 'security' not in (state_attr('sensor.thesmarthome_defaults', 'packages') or []) }}"
+    actions:
+      - delay:
+          seconds: 5
+      - action: input_boolean.turn_off
+        target:
+          entity_id:
+            - input_boolean.thesmarthome_security_close_at_night
+            - input_boolean.thesmarthome_security_gate_auto_open
+      - event: thesmarthome_defaults_applied
+        event_data:
+          package: security
+
+  - id: thesmarthome_security_alarm_house_mode
+    alias: "THEsmartHome – Larm styr husläget"
+    description: The alarm sets the house mode.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: alarm_control_panel.alarmo
+        to:
+          - armed_away
+          - armed_vacation
+          - armed_night
+          - disarmed
+    actions:
+      - variables:
+          mode: >
+            {{ {'armed_away': 'away', 'armed_vacation': 'vacation',
+                'armed_night': 'night', 'disarmed': 'home'}[trigger.to_state.state] }}
+      - condition: template
+        value_template: "{{ not is_state('input_select.thesmarthome_house_mode', mode) }}"
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.thesmarthome_house_mode
+        data:
+          option: "{{ mode }}"
+
+  - id: thesmarthome_security_armed_away
+    alias: "THEsmartHome – Larmat borta"
+    description: Lights off, doors locked, garage and gate closed and music paused when the alarm is armed away.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: alarm_control_panel.alarmo
+        to:
+          - armed_away
+          - armed_vacation
+    actions:
+      - action: script.thesmarthome_lighting_all_off
+        continue_on_error: true
+      - action: script.thesmarthome_security_lock_all
+      - action: script.thesmarthome_security_close_garage_and_gate
+      - variables:
+          playing: "{{ states.media_player | selectattr('state', 'eq', 'playing') | map(attribute='entity_id') | list }}"
+      - if: "{{ playing | count > 0 }}"
+        then:
+          - action: media_player.media_pause
+            continue_on_error: true
+            target:
+              entity_id: "{{ playing }}"
+
+  - id: thesmarthome_security_night
+    alias: "THEsmartHome – Säkerhet på natten"
+    description: At night the doors are locked, and garage and gate closed if that is turned on.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_select.thesmarthome_house_mode
+        to: night
+    actions:
+      - action: script.thesmarthome_security_lock_all
+      - if:
+          - condition: state
+            entity_id: input_boolean.thesmarthome_security_close_at_night
+            state: "on"
+        then:
+          - action: script.thesmarthome_security_close_garage_and_gate
+
+  - id: thesmarthome_security_triggered
+    alias: "THEsmartHome – Larmet har gått"
+    description: Every light on at full brightness and a notification. Sirens are set in Alarmo.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: alarm_control_panel.alarmo
+        to: triggered
+    actions:
+      - variables:
+          lights: "{{ states.light | map(attribute='entity_id') | list }}"
+      - if: "{{ lights | count > 0 }}"
+        then:
+          - action: light.turn_on
+            continue_on_error: true
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              brightness_pct: 100
+      - action: script.thesmarthome_notify
+        data:
+          title: "Larmet har gått"
+          message: "Larmet utlöstes {{ now().strftime('%H:%M') }}."
+          tag: thesmarthome_alarm
+
+  - id: thesmarthome_security_left_open
+    alias: "THEsmartHome – Garage eller grind står öppen"
+    description: Notifies when the garage or gate has been open for 15 minutes.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.thesmarthome_garage_or_gate_open
+        to: "on"
+        for:
+          minutes: 15
+    actions:
+      - action: script.thesmarthome_notify
+        data:
+          title: "Står öppen"
+          message: >
+            {{ state_attr('binary_sensor.thesmarthome_garage_or_gate_open', 'open')
+               | map('state_attr', 'friendly_name') | join(', ') }} har stått öppen i 15 minuter.
+          tag: thesmarthome_left_open
+
+  - id: thesmarthome_security_plate
+    alias: "THEsmartHome – Registreringsskylt vid grinden"
+    description: >
+      Opens the gate for an approved vehicle when that is turned on and the alarm is
+      not armed. Notifies about an unknown vehicle. The plate itself is never used here.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: event
+        event_type: thesmarthome_plate_recognized
+    actions:
+      - if: "{{ trigger.event.data.approved | default(false) | bool }}"
+        then:
+          - condition: state
+            entity_id: input_boolean.thesmarthome_security_gate_auto_open
+            state: "on"
+          - condition: template
+            value_template: >
+              {{ states('alarm_control_panel.alarmo') in ['disarmed', 'unknown', 'unavailable']
+                 or not has_value('alarm_control_panel.alarmo') }}
+          - action: script.thesmarthome_security_open_gate
+        else:
+          - action: script.thesmarthome_notify
+            data:
+              title: "Okänt fordon"
+              message: "Ett fordon som inte är godkänt står vid grinden ({{ now().strftime('%H:%M') }})."
+              tag: thesmarthome_unknown_vehicle
+          - delay:
+              minutes: 2
