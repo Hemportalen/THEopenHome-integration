@@ -181,3 +181,72 @@ async def test_a_new_version_waits_for_the_night(hass: HomeAssistant, aioclient_
         install.assert_not_called()
         state = hass.states.get("sensor.thesmarthome_wake_word")
         assert state.attributes["install_at"].startswith(tracker.install_at.date().isoformat())
+
+
+# ------------------------------------------------------------------ training in Google Colab
+
+TICKET = "en-hemlig-biljett-som-ar-lang-nog"
+
+
+async def test_training_in_colab(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, hass_client_no_auth) -> None:
+    from custom_components.thesmarthome import colab
+
+    hass.config.external_url = "https://hus.example.com"
+    brain(aioclient_mock, None)
+    await _setup(hass)
+    _satellite(hass, "satellite_kok", "Kök")
+    aioclient_mock.post(
+        f"{URL}/wakeword/optimize", json={"state": "colab", "word": "hej_huset", "when": "now", "ticket": TICKET}
+    )
+    with patch.object(colab.persistent_notification, "async_create") as notify:
+        response = await hass.services.async_call(DOMAIN, "optimize_wake_word", {"when": "now"}, blocking=True, return_response=True)
+    assert "ticket" not in response
+    message = notify.call_args[0][1]
+    assert colab.NOTEBOOK in message
+    assert colab.code("https://hus.example.com", TICKET, "hej_huset") in message
+    assert hass.states.get("sensor.thesmarthome_wake_word").state == "colab"
+
+    client = await hass_client_no_auth()
+    assert (await client.get("/api/thesmarthome/colab/package?ticket=fel")).status == 403
+    assert (await client.get(f"/api/thesmarthome/colab/nothing?ticket={TICKET}")).status == 404
+    query = f"word=hej_huset&ticket={TICKET}"
+    aioclient_mock.get(f"{URL}/wakeword/colab/package?{query}", content=b"PK-zip")
+    response = await client.get(f"/api/thesmarthome/colab/package?ticket={TICKET}")
+    assert response.status == 200 and await response.read() == b"PK-zip"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{URL}/wakeword/colab/progress?{query}", json={"ok": True})
+    aioclient_mock.get(f"{URL}/wakeword/optimize?word=hej_huset", json={"state": "running", "progress": 0.4, "remaining": 1200, "ticket": TICKET, "word": "hej_huset"})
+    assert (await client.post(f"/api/thesmarthome/colab/progress?ticket={TICKET}", json={"progress": 0.4})).status == 200
+    assert hass.states.get("sensor.thesmarthome_wake_word").state == "running"
+
+    aioclient_mock.post(
+        f"{URL}/wakeword/colab/result?{query}", json={"state": "done", "when": "now", "improved": True, "version": 3, "colab": True}
+    )
+    aioclient_mock.get(f"{URL}/wakeword/model?word=hej_huset&file=json", text="{}")
+    aioclient_mock.get(f"{URL}/wakeword/model?word=hej_huset&file=tflite", content=b"model")
+    with patch.object(get_to_know, "install_on_satellites", AsyncMock()) as install, patch.object(colab.persistent_notification, "async_dismiss") as dismiss:
+        response = await client.post(f"/api/thesmarthome/colab/result?ticket={TICKET}", data=b"PK-model")
+        assert response.status == 200
+        assert (await response.json()) == {"ok": True, "improved": True, "version": 3}
+        await hass.async_block_till_done()
+        install.assert_called_once()
+        dismiss.assert_called_once()
+    folder = Path(hass.config.config_dir) / "esphome" / "thesmarthome" / "wake-words"
+    assert (folder / "hej_huset.tflite").read_bytes() == b"model"
+    state = hass.states.get("sensor.thesmarthome_wake_word")
+    assert state.state == "done" and state.attributes["version"] == 3
+    # The ticket is used up.
+    assert (await client.get(f"/api/thesmarthome/colab/package?ticket={TICKET}")).status == 403
+
+
+async def test_colab_needs_an_address_on_the_internet(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from custom_components.thesmarthome import colab
+
+    brain(aioclient_mock, None)
+    await _setup(hass)
+    aioclient_mock.post(f"{URL}/wakeword/optimize", json={"state": "colab", "word": "hej_huset", "ticket": TICKET})
+    with patch.object(colab.persistent_notification, "async_create") as notify:
+        await hass.services.async_call(DOMAIN, "optimize_wake_word", {"when": "night"}, blocking=True, return_response=True)
+    assert "Home Assistant Cloud" in notify.call_args[0][1]
+    assert TICKET not in notify.call_args[0][1]
