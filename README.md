@@ -190,7 +190,7 @@ The panels' Home page shows one suggestion at a time, written by an AI from the 
 
 The work is done by [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain), THEsmartHome's AI brain. Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion. It runs in one of two ways:
 
-- **On a computer of your own** (Mac or Windows) next to Ollama: [install THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) there. Its installer prints an address and a token; enter them under **THEsmartHome → Configure → Assistant**.
+- **On a computer of your own** (Mac or Windows) next to Ollama: [install THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) there. It announces itself on the local network, and THEsmartHome asks you to accept it under **Settings → Devices & services**; then it fetches the token and sets everything up. If the computer gets a new address, THEsmartHome follows it. The installer also prints the address and token, to enter them by hand under **THEsmartHome → Configure → Assistant**.
 - **Without a computer for AI**, as the **THEaiBrain** app in Home Assistant (Home Assistant OS): the brain runs in the app and the cloud AI you have chosen as Home Assistant's AI task (such as ChatGPT) writes the suggestions, so the heavy work is done in the cloud. Install the app from [THEsmartHome apps](https://github.com/Hemportalen/THEsmartHome-apps); THEsmartHome finds it by itself and asks you to accept it under **Settings → Devices & services**.
 
 Under **THEsmartHome → Configure → Assistant**, choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.

@@ -526,3 +526,63 @@ async def test_the_app_does_not_answer(hass: HomeAssistant, aioclient_mock: Aioh
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_token"}
     assert "brain_url" not in entry.options
+
+
+# ------------------------------------------------------------------ THEaiBrain on a computer, found on the network
+
+PC_URL = "http://192.168.1.20:8765"
+
+
+def _brain_announced():
+    from ipaddress import ip_address
+
+    from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+
+    return ZeroconfServiceInfo(
+        ip_address=ip_address("192.168.1.20"),
+        ip_addresses=[ip_address("192.168.1.20")],
+        hostname="mac-studio.local.",
+        name="THEaiBrain mac-studio._theaibrain._tcp.local.",
+        port=8765,
+        type="_theaibrain._tcp.local.",
+        properties={"version": "0.6.0", "id": "a1b2c3d4e5f6"},
+    )
+
+
+async def test_the_computer_is_found_on_the_network(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from homeassistant.config_entries import SOURCE_ZEROCONF
+
+    entry = await _setup(hass, {CONF_MODULES: []})
+    aioclient_mock.post(f"{PC_URL}/pair", json={"token": "från-datorn"})
+    brain(aioclient_mock, url=PC_URL)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_brain_announced())
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "brain_found"
+    assert result["description_placeholders"]["name"] == "THEaiBrain mac-studio"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["reason"] == "brain_added"
+    assert entry.options["brain_url"] == PC_URL and entry.options["brain_token"] == "från-datorn"
+
+
+async def test_pairing_closed(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from homeassistant.config_entries import SOURCE_ZEROCONF
+
+    entry = await _setup(hass, {CONF_MODULES: []})
+    aioclient_mock.post(f"{PC_URL}/pair", status=403)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_brain_announced())
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"base": "pairing_closed"}
+    assert "brain_url" not in entry.options
+
+
+async def test_the_brain_in_use_moved(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """The computer got a new address: THEsmartHome follows it without asking."""
+    from homeassistant.config_entries import SOURCE_ZEROCONF
+
+    brain(aioclient_mock)
+    entry = await _setup(hass)
+    brain(aioclient_mock, url=PC_URL)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_ZEROCONF}, data=_brain_announced())
+    await hass.async_block_till_done()
+    assert result["reason"] == "already_configured"
+    assert entry.options["brain_url"] == PC_URL and entry.options["brain_token"] == "hemligt"

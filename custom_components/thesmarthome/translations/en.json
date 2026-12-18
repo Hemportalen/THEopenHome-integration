@@ -253,6 +253,10 @@
       "hassio_confirm": {
         "title": "THEaiBrain",
         "description": "The THEaiBrain app is running in Home Assistant. Use it as the house's brain? It learns the household's habits and the AI task chosen in Home Assistant (such as ChatGPT) writes the suggestions, so the heavy work is done in the cloud.\n\nBrain used now: {current}"
+      },
+      "brain_found": {
+        "title": "THEaiBrain",
+        "description": "THEaiBrain was found on {name} ({url}). Use it as the house's brain? THEsmartHome fetches its token and sets everything up.\n\nBrain used now: {current}"
       }
     },
     "abort": {
@@ -293,7 +297,8 @@
       "no_apk": "THEtv.apk is missing. Update THEsmartHome, or put THEtv.apk in config/thesmarthome/.",
       "install_failed": "The installation failed.",
       "no_receiver": "This IR device cannot listen, and there is no IR receiver in the house to learn the power button with.",
-      "invalid_token": "THEaiBrain does not accept the token. Restart the app and try again."
+      "invalid_token": "THEaiBrain does not accept the token. Restart the app and try again.",
+      "pairing_closed": "THEaiBrain no longer hands out its token: another Home Assistant has it, or it started more than an hour ago. Run THEaiBrain's installer again on the computer and try again within an hour, or enter the address and token by hand under Configure → Assistant."
     },
     "create_entry": {
       "weather_station": "The weather station is added. The wall panels now show these values:\n\n{values}",
