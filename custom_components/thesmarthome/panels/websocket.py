@@ -35,6 +35,11 @@ The UI runs as the panel user (not an administrator) and gets:
   thesmarthome_panels/presence/list, /get, /save, /calibrate_co2  an Everything Presence Pro:
                                  add it (sat/add, kind presence_pro), draw its room and zones
                                  and set it up (only while unlocked)
+  thesmarthome_panels/admin/keepalive  the admin panel on a computer: someone is working there,
+                                 so admin stays unlocked another ten minutes (only while unlocked)
+  thesmarthome_panels/admin/openai_get, /admin/openai_set, /admin/openai_use  the OpenAI key:
+                                 sets up ChatGPT in Home Assistant, and lets it write the
+                                 suggestions (see openai_key.py; only while unlocked)
 
 Admin is unlocked per login with the house code and locks again after
 ten minutes or when the UI asks.
@@ -53,7 +58,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from . import phone_input
+from . import openai_key, phone_input
 from .panel_add import adder
 from .const import (
     OLD_DOMAIN,
@@ -132,6 +137,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_presence_get,
         ws_presence_save,
         ws_presence_calibrate_co2,
+        ws_keepalive,
+        ws_openai_get,
+        ws_openai_set,
+        ws_openai_use,
     ):
         websocket_api.async_register_command(hass, handler)
         _register_old_name(hass, handler)
@@ -1068,3 +1077,38 @@ def ws_presence_calibrate_co2(hass: HomeAssistant, connection: websocket_api.Act
         connection.send_result(msg["id"], {"ok": True})
 
     hass.async_create_task(calibrate())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/admin/keepalive"})
+@_admin
+def ws_keepalive(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    st = _state(connection)
+    if st["until"] > time.monotonic():
+        st["until"] = time.monotonic() + UNLOCK_SECONDS
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/admin/openai_get"})
+@_admin
+def ws_openai_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    connection.send_result(msg["id"], openai_key.status(hass))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/admin/openai_set", vol.Required("api_key"): vol.All(str, vol.Length(max=400))}
+)
+@_admin
+def ws_openai_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def save() -> None:
+        connection.send_result(msg["id"], await openai_key.async_set_key(hass, msg["api_key"]))
+
+    hass.async_create_task(save())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/admin/openai_use", vol.Required("use"): bool})
+@_admin
+def ws_openai_use(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def use() -> None:
+        connection.send_result(msg["id"], await openai_key.async_use(hass, msg["use"]))
+
+    hass.async_create_task(use())
