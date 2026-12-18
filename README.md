@@ -35,7 +35,7 @@ Up to version 0.13 this integration was called THEopenHome (domain `theopenhome`
 4. **Wall panels:** each panel shows an agent update (0.4.0). The update moves the panel to the new names by itself (folders, services, the Thread border router's data); until then it keeps working with the old ones.
 5. **THEwallSwitch** controllers with firmware from THEopenHome's time are still recognised; new firmware reports THEsmartHome.
 6. **THEtv:** the app was called Nova and is now THEtv, with a new app ID (`se.thesmarthome.thetv`). TVs with Nova keep working. Installing THEtv on a TV (from its card or with the installer) removes Nova; the TV then gets a new row, and the old one can be deleted.
-7. **The brain on the Mac Studio:** run `brain/macos/install.sh` again. It stops THEopenHome's brain and moves its history, recordings and token, so nothing changes in Home Assistant.
+7. **The brain:** it is now [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain) in the main repository. Run its installer on the Mac; it stops the old brain and moves its history, recordings and token, so nothing changes in Home Assistant.
 
 ## Modules
 
@@ -186,12 +186,14 @@ The zones are the firmware's polygon zones (`Polygon Zone 1–4`, `Polygon Exclu
 
 ## Suggestions from the house AI
 
-The panels' Home page shows one suggestion at a time, written by Ollama from the house's habits: "Nobody is in the kitchen and the light is on. Turn it off?" with **Do it** and **Not now**. Nothing happens without a yes.
+The panels' Home page shows one suggestion at a time, written by an AI from the house's habits: "Nobody is in the kitchen and the light is on. Turn it off?" with **Do it** and **Not now**. Nothing happens without a yes.
 
-The work is done on the Mac Studio, next to Ollama, by THEsmartHome's **brain** ([brain/](brain/README.md)). Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion.
+The work is done by [THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain), THEsmartHome's AI brain. Home Assistant only sends it the state changes (every 30 seconds) and asks for the suggestion. It runs in one of two ways:
 
-1. Install the brain on the Mac: `brain/macos/install.sh`. It prints an address and a token.
-2. **THEsmartHome → Configure → Assistant:** enter them. Choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
+- **On a computer of your own** (Mac or Windows) next to Ollama: [install THEaiBrain](https://github.com/Hemportalen/THEsmartHome/tree/main/THEaiBrain#install) there. Its installer prints an address and a token; enter them under **THEsmartHome → Configure → Assistant**.
+- **Without a computer for AI**, as the **THEaiBrain** app in Home Assistant (Home Assistant OS): the brain runs in the app and the cloud AI you have chosen as Home Assistant's AI task (such as ChatGPT) writes the suggestions, so the heavy work is done in the cloud. Install the app from [THEsmartHome apps](https://github.com/Hemportalen/THEsmartHome-apps); THEsmartHome finds it by itself and asks you to accept it under **Settings → Devices & services**.
+
+Under **THEsmartHome → Configure → Assistant**, choose quiet hours (no new suggestions at night) and whether new suggestions are also said in rooms where someone is.
 
 - **Habits:** counted every night from the last four weeks, per room and weekday or weekend. The first time, Home Assistant sends the brain its history once, a day at a time.
 - **One at a time:** a suggestion stays until it is answered, done, or two hours old. *Not now* keeps it away for a day (a week after the third time).

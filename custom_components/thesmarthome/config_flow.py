@@ -19,6 +19,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.helpers.selector import (
     AreaSelector,
@@ -338,6 +339,52 @@ class TheSmartHomeConfigFlow(PanelFlowMixin, ConfigFlow, domain=DOMAIN):
         if dtype is None:
             return self.async_abort(reason="not_supported")
         return await self._async_group(dtype)
+
+    # -- THEaiBrain as an app in Home Assistant --------------------------------
+
+    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
+        """The THEaiBrain app said where it is: offer it as the house's brain."""
+        config = discovery_info.config
+        try:
+            url = f"http://{config['host']}:{int(config['port'])}"
+            token = str(config["token"])
+        except (KeyError, TypeError, ValueError):
+            return self.async_abort(reason="not_supported")
+        house = next(
+            (e for e in self._async_current_entries(include_ignore=False) if entry_kind(e) == KIND_HOUSE), None
+        )
+        if house is None:
+            # THEsmartHome is not set up yet; the app tells Home Assistant again at its next start.
+            return self.async_abort(reason="house_first")
+        await self.async_set_unique_id("theaibrain_app")
+        self._abort_if_unique_id_configured()
+        if house.options.get(CONF_BRAIN_URL) == url and house.options.get(CONF_BRAIN_TOKEN) == token:
+            return self.async_abort(reason="already_configured")
+        self._app_brain = (house.entry_id, url, token)
+        self.context["title_placeholders"] = {"name": "THEaiBrain"}
+        return await self.async_step_hassio_confirm()
+
+    async def async_step_hassio_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry_id, url, token = self._app_brain
+        house = self.hass.config_entries.async_get_entry(entry_id)
+        errors: dict[str, str] = {}
+        if user_input is not None and house is not None:
+            try:
+                await brain_link.async_check(self.hass, url, token)
+            except brain_link.BrainError as err:
+                errors["base"] = str(err) if str(err) in ("invalid_token", "cannot_connect") else "cannot_connect"
+            else:
+                # Saving the options reloads THEsmartHome, which then talks to the app.
+                self.hass.config_entries.async_update_entry(
+                    house, options={**house.options, CONF_BRAIN_URL: url, CONF_BRAIN_TOKEN: token}
+                )
+                return self.async_abort(reason="brain_added")
+        current = house.options.get(CONF_BRAIN_URL) if house else None
+        return self.async_show_form(
+            step_id="hassio_confirm",
+            description_placeholders={"current": current or "-"},
+            errors=errors,
+        )
 
     async def _async_group(self, dtype: DeviceType) -> ConfigFlowResult:
         """Join the card for this type if there is one, else become it."""

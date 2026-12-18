@@ -28,7 +28,8 @@ SUGGESTION = {
 }
 
 
-def brain(aioclient_mock: AiohttpClientMocker, suggestion: dict | None = SUGGESTION) -> None:
+def brain(aioclient_mock: AiohttpClientMocker, suggestion: dict | None = SUGGESTION, url: str = URL) -> None:
+    URL = url  # noqa: N806 - the brain on another address
     aioclient_mock.post(f"{URL}/house", json={"ok": True})
     aioclient_mock.get(f"{URL}/health", json={"ok": True, "days": 30, "habits": 4})
     aioclient_mock.get(f"{URL}/suggestion", json={"suggestion": suggestion})
@@ -469,3 +470,59 @@ async def test_recording_the_wake_word_needs_the_brain(hass: HomeAssistant, aioc
     result = await flow.async_init(entry.entry_id)
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "wake_word"})
     assert result["reason"] == "wake_word_needs_brain"
+
+
+# ------------------------------------------------------------------ THEaiBrain as an app in Home Assistant
+
+APP_URL = "http://a0d7b954-theaibrain:8765"
+
+
+def _app_found(token: str = "från-appen"):
+    from homeassistant.helpers.service_info.hassio import HassioServiceInfo
+
+    return HassioServiceInfo(
+        config={"host": "a0d7b954-theaibrain", "port": 8765, "token": token},
+        name="THEaiBrain",
+        slug="a0d7b954_theaibrain",
+        uuid="1234",
+    )
+
+
+async def test_the_app_becomes_the_brain(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from homeassistant.config_entries import SOURCE_HASSIO
+
+    entry = await _setup(hass, {CONF_MODULES: []})
+    brain(aioclient_mock, url=APP_URL)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_HASSIO}, data=_app_found())
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "hassio_confirm"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "brain_added"
+    assert entry.options["brain_url"] == APP_URL
+    assert entry.options["brain_token"] == "från-appen"
+    assert entry.options[CONF_MODULES] == []
+    # Told again at the app's next start: nothing to ask.
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_HASSIO}, data=_app_found())
+    assert result["reason"] == "already_configured"
+
+
+async def test_the_app_before_thesmarthome(hass: HomeAssistant) -> None:
+    from homeassistant.config_entries import SOURCE_HASSIO
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_HASSIO}, data=_app_found())
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "house_first"
+
+
+async def test_the_app_does_not_answer(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    from homeassistant.config_entries import SOURCE_HASSIO
+
+    entry = await _setup(hass, {CONF_MODULES: []})
+    aioclient_mock.get(f"{APP_URL}/health", status=401)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_HASSIO}, data=_app_found())
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_token"}
+    assert "brain_url" not in entry.options
