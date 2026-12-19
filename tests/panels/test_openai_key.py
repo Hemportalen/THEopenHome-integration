@@ -27,6 +27,9 @@ async def test_openai_key_from_the_admin_panel(
     hass: HomeAssistant, hass_ws_client: Any, hass_read_only_access_token: str
 ) -> None:
     await async_setup_component(hass, "http", {})
+    # ChatGPT's AI task needs media_source, which adds web routes: set up before the websocket
+    # client starts the web server, as Home Assistant does at boot.
+    assert await async_setup_component(hass, "ai_task", {})
     house = MockConfigEntry(domain=ENTRY_DOMAIN, unique_id="house", options={"suggest_ai": "brain"})
     house.add_to_hass(hass)
     panel = MockConfigEntry(domain=ENTRY_DOMAIN, title="Entré", unique_id="panel-entre", data={"kind": "panel", "panel_id": "panel-entre", "host": "10.0.50.22"})
