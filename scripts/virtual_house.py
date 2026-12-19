@@ -258,7 +258,8 @@ def run(mode: str, folder: Path) -> list[str]:
             if ha.poll() is not None or brain.poll() is not None:
                 problems.append(f"[{mode}] {'Home Assistant' if ha.poll() is not None else 'THEaiBrain'} stopped by itself")
                 break
-            shown = next((s for s in lines(seen_file) if s["text"]), None)
+            # Not the sensor going unavailable or unknown while Home Assistant starts or stops.
+            shown = next((s for s in lines(seen_file) if s["text"] not in ("", "unavailable", "unknown")), None)
         tasks = lines(config / "virtual_house_ai_task.jsonl")
         if shown is None:
             problems.append(f"[{mode}] no suggestion showed in Home Assistant within {WAIT} s")
