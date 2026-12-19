@@ -153,6 +153,23 @@ class PlainTvs:
             if key in self.installs or self._asked_now(key)
         ]
 
+    @callback
+    def everything(self) -> list[dict[str, Any]]:
+        """Every TV on the network without THEtv that is not added, also one the panels no longer ask
+        about (Later, Not on this TV): the admin panel lists them all."""
+        added = {
+            e.data.get(CONF_HOST) for e in self.hass.config_entries.async_entries(ENTRY_DOMAIN) if e.data.get("kind") == "tv"
+        }
+        return [
+            {"key": key, "name": info["name"], "host": info[CONF_HOST], "model": info.get("model", ""), "install": self.installs.get(key)}
+            for key, info in sorted(self.found.items(), key=lambda kv: kv[1]["name"].lower())
+            if info[CONF_HOST] not in added
+        ] + [
+            {"key": key, "name": info["name"], "host": info[CONF_HOST], "model": "",
+             "install": self.installs.get(key) or {"step": "ready", "error": "", "detail": ""}}
+            for key, info in sorted(self._thetv().items(), key=lambda kv: kv[1]["name"].lower())
+        ]
+
     def _thetv(self) -> dict[str, dict[str, Any]]:
         """THEtv TVs found on the network and not added yet (the card in Home Assistant), except the
         ones installed from here (they are in found already)."""
