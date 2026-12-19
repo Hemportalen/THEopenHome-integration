@@ -10,7 +10,9 @@ Topics, under thesmarthome/panel/<panel id>/:
   settings  (in, retained)  {"orient": "port"|"land", "bri": 0-100, "bt_name": "...", ...}
   command   (in)            {"cmd": "restart"|"shutdown"|"reload"|"screen_on"|"screen_off"|"update"
                              |"bt_proxy_on"|"bt_proxy_off"}
-  state     (out, retained) {"screen", "cpu_temp", "booted", "ip", "mac", "version", "bt_proxy", "thread"}
+  state     (out, retained) {"screen", "cpu_temp", "booted", "ip", "mac", "version", "bt_proxy", "bt_key",
+                             "thread"}  (bt_key: the Bluetooth proxy's encryption key, for Home
+                             Assistant to add the proxy with; the broker is the house's own)
   status    (out, retained) "online" / "offline" (last will)
 
 Config: /etc/thesmarthome-panel/agent.json (written by Home Assistant when it
@@ -19,6 +21,7 @@ installs the panel): {"panel_id", "ha_url", "mqtt": {"host", "port", "username",
 
 from __future__ import annotations
 
+import base64
 import glob
 import hashlib
 import json
@@ -33,7 +36,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.4.0"  # keep in step with AGENT_VERSION in the integration's const.py
+VERSION = "0.5.0"  # keep in step with AGENT_VERSION in the integration's const.py
 
 CONFIG = Path(os.environ.get("THESMARTHOME_PANEL_CONFIG", "/etc/thesmarthome-panel/agent.json"))
 STATE_DIR = Path("/etc/thesmarthome-panel")
@@ -168,12 +171,29 @@ def thread_state() -> str | None:
 # --- Bluetooth proxy -----------------------------------------------------------------
 
 
+# Installed from btproxy's apt repository (/usr/bin) or from its GitHub release (/usr/local/bin).
+BT_PROXY_BINS = (Path("/usr/bin/btproxy"), Path("/usr/local/bin/btproxy"))
+BT_PROXY_KEY = Path("/etc/btproxy.key")
+BT_PROXY_DROPIN = Path("/etc/systemd/system/btproxy.service.d/thesmarthome.conf")
+
+
+def bt_proxy_bin() -> Path | None:
+    return next((b for b in BT_PROXY_BINS if b.exists()), None)
+
+
 def bt_proxy_on() -> bool | None:
     """Whether the Bluetooth proxy runs. None: it is not installed on this panel."""
-    if not Path("/usr/bin/btproxy").exists():
+    if bt_proxy_bin() is None:
         return None
     r = subprocess.run(["systemctl", "is-active", "--quiet", BT_PROXY_SERVICE], check=False)
     return r.returncode == 0
+
+
+def bt_proxy_key() -> str | None:
+    try:
+        return BT_PROXY_KEY.read_text().strip() or None
+    except OSError:
+        return None
 
 
 BT_PROXY_CONFIG = Path("/etc/btproxy/config.json")
@@ -182,7 +202,7 @@ BT_PROXY_CONFIG = Path("/etc/btproxy/config.json")
 def set_bt_proxy_name(name: str) -> None:
     """Give the proxy its name ("friendly-name"); Home Assistant shows its device by it.
 
-    The file also holds the encryption key Home Assistant set, so only that key changes.
+    The file also holds the proxy's other settings, so only that key changes.
     """
     if bt_proxy_on() is None or not name:
         return
@@ -200,6 +220,46 @@ def set_bt_proxy_name(name: str) -> None:
     log.info("Bluetooth proxy name: %s", name)
     if bt_proxy_on():
         subprocess.run(["systemctl", "restart", BT_PROXY_SERVICE], check=False)
+
+
+def secure_bt_proxy() -> None:
+    """Give the proxy an encryption key of its own, and make it read the config file.
+
+    btproxy cannot take a key from Home Assistant (panels installed before 0.5.0 asked it to,
+    so they ran without one). The key is made here, kept readable only by root, and reported
+    to Home Assistant, which adds the proxy with it. The systemd drop-in starts btproxy with
+    the config file, however btproxy was installed.
+    """
+    binary = bt_proxy_bin()
+    if binary is None:
+        return
+    changed = False
+    if not bt_proxy_key():
+        BT_PROXY_KEY.write_text(base64.b64encode(os.urandom(32)).decode() + "\n")
+        BT_PROXY_KEY.chmod(0o600)
+        changed = True
+    try:
+        cfg = json.loads(BT_PROXY_CONFIG.read_text())
+    except (OSError, ValueError):
+        cfg = {}
+    if cfg.pop("encryption-provision", None) is not None or cfg.get("encryption-key-file") != str(BT_PROXY_KEY):
+        cfg["encryption-key-file"] = str(BT_PROXY_KEY)
+        BT_PROXY_CONFIG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = BT_PROXY_CONFIG.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cfg))
+        tmp.chmod(0o600)
+        tmp.replace(BT_PROXY_CONFIG)
+        changed = True
+    dropin = f"[Service]\nExecStart=\nExecStart={binary} -config {BT_PROXY_CONFIG}\n"
+    if not BT_PROXY_DROPIN.exists() or BT_PROXY_DROPIN.read_text() != dropin:
+        BT_PROXY_DROPIN.parent.mkdir(parents=True, exist_ok=True)
+        BT_PROXY_DROPIN.write_text(dropin)
+        subprocess.run(["systemctl", "daemon-reload"], check=False)
+        changed = True
+    if changed:
+        log.info("Bluetooth proxy secured with its own encryption key")
+        if bt_proxy_on():
+            subprocess.run(["systemctl", "restart", BT_PROXY_SERVICE], check=False)
 
 
 def set_bt_proxy(on: bool) -> None:
@@ -431,6 +491,7 @@ class Agent:
             "mac": mac_address(),
             "version": VERSION,
             "bt_proxy": bt_proxy_on(),
+            "bt_key": bt_proxy_key() if bt_proxy_bin() else None,
             "thread": thread_state(),
         }
         self.client.publish(f"{self.base}/state", json.dumps(state), qos=0, retain=True)
@@ -454,6 +515,10 @@ def main() -> None:
         except (OSError, ValueError) as err:
             log.warning("Waiting for %s: %s", CONFIG, err)
         time.sleep(60)
+    try:
+        secure_bt_proxy()
+    except Exception:  # noqa: BLE001
+        log.exception("Could not secure the Bluetooth proxy")
     Agent(config).run()
 
 

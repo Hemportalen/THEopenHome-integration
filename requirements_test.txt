@@ -6,5 +6,9 @@ home-assistant-intents==2026.1.28
 asyncssh==2.23.1
 adb-shell[async]==0.4.4
 infrared-protocols==5.8.1
+# Home Assistant's OpenAI integration, for the OpenAI key from the admin panel (its manifest's version).
+openai==2.15.0
+# Its AI task loads Home Assistant's camera, which imports this (its manifest's version).
+PyTurboJPEG==1.8.0
 # THEaiBrain itself, for the test of the whole way with a cloud agent (tests/test_brain_chain.py).
 theaibrain @ git+https://github.com/Hemportalen/THEsmartHome-apps@main#subdirectory=theaibrain/brain

@@ -35,6 +35,11 @@ The UI runs as the panel user (not an administrator) and gets:
   thesmarthome_panels/presence/list, /get, /save, /calibrate_co2  an Everything Presence Pro:
                                  add it (sat/add, kind presence_pro), draw its room and zones
                                  and set it up (only while unlocked)
+  thesmarthome_panels/admin/keepalive  the admin panel on a computer: someone is working there,
+                                 so admin stays unlocked another ten minutes (only while unlocked)
+  thesmarthome_panels/admin/openai_get, /admin/openai_set, /admin/openai_use  the OpenAI key:
+                                 sets up ChatGPT in Home Assistant, and lets it write the
+                                 suggestions (see openai_key.py; only while unlocked)
 
 Admin is unlocked per login with the house code and locks again after
 ten minutes or when the UI asks.
@@ -53,10 +58,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from . import phone_input
+from . import openai_key, phone_input
 from .panel_add import adder
 from .const import (
     OLD_DOMAIN,
+    CONF_HOST,
     CONF_KIND,
     CONF_PANEL_ID,
     DATA_HOUSE,
@@ -132,6 +138,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_presence_get,
         ws_presence_save,
         ws_presence_calibrate_co2,
+        ws_keepalive,
+        ws_openai_get,
+        ws_openai_set,
+        ws_openai_use,
     ):
         websocket_api.async_register_command(hass, handler)
         _register_old_name(hass, handler)
@@ -191,6 +201,8 @@ def _payload(hass: HomeAssistant) -> dict[str, Any]:
         "plain_tvs": data[DATA_PLAIN_TVS].public() if DATA_PLAIN_TVS in data else {"tvs": []},
         # The house's TVs with THEtv (Admin › Enheter on the panels: restore).
         "thetvs": _thetvs(hass),
+        # Every other TV: on the network without THEtv, or in Home Assistant (any make).
+        "other_tvs": _other_tvs(hass),
     }
 
 
@@ -208,6 +220,57 @@ def _thetvs(hass: HomeAssistant) -> list[dict[str, Any]]:
             "room": area.name if area else "",
         })
     return sorted(out, key=lambda t: (t["room"], t["name"]))
+
+
+def _other_tvs(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """The house's TVs without THEtv, for Admin › Enheter: the Android TVs and Google TVs found on
+    the network (THEtv can be installed on them), and the media players Home Assistant calls a TV
+    (Samsung, LG, Sony ...). One TV found both ways is listed once, with its room from Home Assistant.
+    A TV with THEtv is left out, also when Home Assistant has it from another integration too."""
+    from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er  # noqa: PLC0415
+
+    devices, areas = dr.async_get(hass), ar.async_get(hass)
+    thetv_hosts = {
+        e.data.get(CONF_HOST) for e in hass.config_entries.async_entries(ENTRY_DOMAIN) if is_tv(e.data)
+    } - {None}
+    net = hass.data.get(DOMAIN, {}).get(DATA_PLAIN_TVS)
+    out: dict[str, dict[str, Any]] = {}
+    by_host: dict[str, str] = {}
+    for tv in net.everything() if net else []:
+        out[tv["key"]] = {
+            "key": tv["key"], "name": tv["name"], "room": "", "host": tv["host"], "model": tv.get("model", ""),
+            "can_install": True, "ready": (tv.get("install") or {}).get("step") == "ready",
+        }
+        by_host[tv["host"]] = tv["key"]
+    for entry in er.async_get(hass).entities.values():
+        if entry.domain != "media_player" or entry.disabled_by or entry.platform in (DOMAIN, ENTRY_DOMAIN):
+            continue
+        state = hass.states.get(entry.entity_id)
+        dc = entry.device_class or entry.original_device_class or (state.attributes.get("device_class") if state else None)
+        if dc != "tv":
+            continue
+        device = devices.async_get(entry.device_id) if entry.device_id else None
+        if device and any(i[0] in (DOMAIN, ENTRY_DOMAIN) for i in device.identifiers):
+            continue
+        cfg = hass.config_entries.async_get_entry(entry.config_entry_id) if entry.config_entry_id else None
+        host = (cfg.data.get(CONF_HOST) if cfg else None) or ""
+        if host and host in thetv_hosts:
+            continue
+        area_id = entry.area_id or (device.area_id if device else None)
+        area = areas.async_get_area(area_id) if area_id else None
+        name = (device.name_by_user or device.name if device else None) or (state.name if state else entry.entity_id)
+        key = by_host.get(host) if host else None
+        if key:
+            out[key].update({"room": area.name if area else "", "entity_id": entry.entity_id})
+            continue
+        dkey = f"ha-{entry.device_id or entry.entity_id}"
+        if dkey in out:
+            continue
+        out[dkey] = {
+            "key": dkey, "name": name, "room": area.name if area else "", "host": host, "model": (device.model or "") if device else "",
+            "can_install": False, "ready": False, "entity_id": entry.entity_id,
+        }
+    return sorted(out.values(), key=lambda t: (t["room"], t["name"].lower()))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
@@ -1068,3 +1131,38 @@ def ws_presence_calibrate_co2(hass: HomeAssistant, connection: websocket_api.Act
         connection.send_result(msg["id"], {"ok": True})
 
     hass.async_create_task(calibrate())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/admin/keepalive"})
+@_admin
+def ws_keepalive(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    st = _state(connection)
+    if st["until"] > time.monotonic():
+        st["until"] = time.monotonic() + UNLOCK_SECONDS
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/admin/openai_get"})
+@_admin
+def ws_openai_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    connection.send_result(msg["id"], openai_key.status(hass))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/admin/openai_set", vol.Required("api_key"): vol.All(str, vol.Length(max=400))}
+)
+@_admin
+def ws_openai_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def save() -> None:
+        connection.send_result(msg["id"], await openai_key.async_set_key(hass, msg["api_key"]))
+
+    hass.async_create_task(save())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/admin/openai_use", vol.Required("use"): bool})
+@_admin
+def ws_openai_use(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def use() -> None:
+        connection.send_result(msg["id"], await openai_key.async_use(hass, msg["use"]))
+
+    hass.async_create_task(use())

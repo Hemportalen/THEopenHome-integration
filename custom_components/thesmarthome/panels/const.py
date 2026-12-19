@@ -36,7 +36,7 @@ STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1
 
 # Version of the agent in panel_files/agent/. Keep in step with AGENT_VERSION there.
-AGENT_VERSION = "0.4.0"
+AGENT_VERSION = "0.5.0"
 
 PLATFORMS = ["binary_sensor", "button", "number", "select", "sensor", "switch", "text", "update"]
 
