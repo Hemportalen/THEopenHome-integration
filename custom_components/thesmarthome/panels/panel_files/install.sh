@@ -174,48 +174,104 @@ ok "Agent running"
 # btproxy (github.com/yuzi-co/btproxy, MIT) speaks the same API as ESPHome's Bluetooth
 # proxy, so Home Assistant finds it as an ESPHome device and uses the panel's radio
 # for Bluetooth devices in the room. It comes from btproxy's signed apt repository, so
-# it is updated with the rest of the system. Home Assistant sets its encryption key
-# when the device is added.
+# it is updated with the rest of the system, or else from btproxy's latest GitHub release.
+# btproxy cannot take an encryption key from Home Assistant, so the panel makes its own
+# (/etc/btproxy.key, root only); the agent reports it and THEsmartHome adds the proxy with it.
 BTPROXY_KEY_FPR=5D15BAA83BB1BC6138D38DC47493FF184AB28213
 say "6/7 Bluetooth proxy"
 if [ "$BT_PROXY" = 1 ]; then
-  bt_ok=1
+  bt_bin=""
   key=$(mktemp)
   # shellcheck disable=SC2086
   if apt-get install $APT_OPTS --no-install-recommends gpg >/dev/null \
      && curl -fsSL https://yuzi-co.github.io/btproxy/keys/btproxy.gpg -o "$key" \
-     && [ "$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}')" = "$BTPROXY_KEY_FPR" ]; then
-    install -m 644 "$key" /usr/share/keyrings/btproxy.gpg
-    curl -fsSL https://yuzi-co.github.io/btproxy/deb/btproxy.sources -o /etc/apt/sources.list.d/btproxy.sources || bt_ok=0
+     && [ "$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}')" = "$BTPROXY_KEY_FPR" ] \
+     && install -m 644 "$key" /usr/share/keyrings/btproxy.gpg \
+     && curl -fsSL https://yuzi-co.github.io/btproxy/deb/btproxy.sources -o /etc/apt/sources.list.d/btproxy.sources \
+     && apt-get update -qq && apt-get install $APT_OPTS btproxy >/dev/null; then
+    bt_bin=/usr/bin/btproxy
   else
-    ok "Warning: btproxy's signing key could not be fetched or did not match. Bluetooth proxy skipped."
-    bt_ok=0
+    rm -f /etc/apt/sources.list.d/btproxy.sources
+    apt-get update -qq >/dev/null 2>&1 || true
+    # btproxy's latest release on GitHub, for this panel's processor, checked against the
+    # release's SHA-256 sums when it has them.
+    case "$(uname -m)" in aarch64|arm64) arch=arm64 ;; armv7l|armv6l) arch=armv7 ;; *) arch="$(uname -m)" ;; esac
+    rel=$(mktemp -d)
+    if curl -fsSL https://api.github.com/repos/yuzi-co/btproxy/releases/latest -o "$rel/release.json"; then
+      url=$(python3 - "$rel/release.json" "$arch" <<'PY'
+import json, re, sys
+assets = json.load(open(sys.argv[1])).get("assets", [])
+for a in assets:
+    n = a["name"].lower()
+    if "linux" in n and sys.argv[2] in n and not re.search(r"\.(ipk|apk|deb|rpm|sha256|sig|asc|txt)$", n):
+        print(a["browser_download_url"]); break
+PY
+)
+      sums=$(python3 -c 'import json,sys; print(next((a["browser_download_url"] for a in json.load(open(sys.argv[1])).get("assets", []) if "sha256" in a["name"].lower() or "checksum" in a["name"].lower()), ""))' "$rel/release.json")
+      if [ -n "$url" ] && curl -fsSL "$url" -o "$rel/${url##*/}"; then
+        ok_sum=1
+        if [ -n "$sums" ] && curl -fsSL "$sums" -o "$rel/sums"; then
+          (cd "$rel" && grep -F "${url##*/}" sums | sha256sum -c --status) || ok_sum=0
+        fi
+        if [ "$ok_sum" = 1 ]; then
+          case "$url" in
+            *.tar.gz|*.tgz) tar -xzf "$rel/${url##*/}" -C "$rel" && found=$(find "$rel" -type f -name btproxy | head -n1) ;;
+            *) found="$rel/${url##*/}" ;;
+          esac
+          [ -n "${found:-}" ] && install -m 755 "$found" /usr/local/bin/btproxy && bt_bin=/usr/local/bin/btproxy
+        else
+          ok "Warning: btproxy's download did not match its checksum."
+        fi
+      fi
+    fi
+    rm -rf "$rel"
+    if [ -n "$bt_bin" ] && [ ! -f /etc/systemd/system/btproxy.service ] && [ ! -f /lib/systemd/system/btproxy.service ]; then
+      cat > /etc/systemd/system/btproxy.service <<'UNIT'
+[Unit]
+Description=btproxy, Bluetooth proxy for Home Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/btproxy -config /etc/btproxy/config.json
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    fi
   fi
   rm -f "$key"
-  if [ "$bt_ok" = 1 ]; then
-    # shellcheck disable=SC2086
-    if apt-get update -qq && apt-get install $APT_OPTS btproxy >/dev/null; then
-      install -d -m 700 /etc/btproxy
-      if [ ! -f /etc/btproxy/config.json ]; then
-        # Keeps the key Home Assistant sets later, so only written on a first install.
-        # Its own MAC (the Ethernet MAC, marked locally administered), so it becomes a device
-        # of its own in Home Assistant instead of merging into the panel's device.
-        eth_mac=$(cat /sys/class/net/eth0/address 2>/dev/null || true)
-        bt_mac=""
-        [ -n "$eth_mac" ] && bt_mac=$(printf '%02x%s' $(( 0x${eth_mac%%:*} | 2 )) "${eth_mac#??}")
-        printf '{"name": "%s-bluetooth", "encryption-provision": true%s}\n' "$PANEL_ID" \
-          "${bt_mac:+, \"mac\": \"$bt_mac\"}" > /etc/btproxy/config.json
-        chmod 600 /etc/btproxy/config.json
-      fi
-      # The panel needs no Bluetooth of its own (no headphones, no keyboard), so btproxy
-      # gets the radio to itself through the kernel, without bluetoothd.
-      systemctl disable --now bluetooth.service >/dev/null 2>&1 || true
-      systemctl enable btproxy.service >/dev/null
-      systemctl restart btproxy.service
-      ok "Running. Home Assistant finds it as an ESPHome device: $PANEL_ID-bluetooth"
-    else
-      ok "Warning: btproxy could not be installed. Bluetooth proxy skipped."
+  if [ -n "$bt_bin" ]; then
+    install -d -m 700 /etc/btproxy
+    if [ ! -s /etc/btproxy.key ]; then
+      head -c 32 /dev/urandom | base64 > /etc/btproxy.key
     fi
+    chmod 600 /etc/btproxy.key
+    if [ ! -f /etc/btproxy/config.json ]; then
+      # Its own MAC (the Ethernet MAC, marked locally administered), so it becomes a device
+      # of its own in Home Assistant instead of merging into the panel's device.
+      eth_mac=$(cat /sys/class/net/eth0/address 2>/dev/null || true)
+      bt_mac=""
+      [ -n "$eth_mac" ] && bt_mac=$(printf '%02x%s' $(( 0x${eth_mac%%:*} | 2 )) "${eth_mac#??}")
+      printf '{"name": "%s-bluetooth", "encryption-key-file": "/etc/btproxy.key"%s}\n' "$PANEL_ID" \
+        "${bt_mac:+, \"mac\": \"$bt_mac\"}" > /etc/btproxy/config.json
+      chmod 600 /etc/btproxy/config.json
+    fi
+    # Started with the config file however it was installed (the agent keeps this in step).
+    install -d /etc/systemd/system/btproxy.service.d
+    printf '[Service]\nExecStart=\nExecStart=%s -config /etc/btproxy/config.json\n' "$bt_bin" \
+      > /etc/systemd/system/btproxy.service.d/thesmarthome.conf
+    systemctl daemon-reload
+    # The panel needs no Bluetooth of its own (no headphones, no keyboard), so btproxy
+    # gets the radio to itself through the kernel, without bluetoothd.
+    systemctl disable --now bluetooth.service >/dev/null 2>&1 || true
+    systemctl enable btproxy.service >/dev/null
+    systemctl restart btproxy.service
+    ok "Running, encrypted. THEsmartHome adds it to Home Assistant: $PANEL_ID-bluetooth"
+  else
+    ok "Warning: btproxy could not be installed. Bluetooth proxy skipped."
   fi
 else
   ok "Skipped (BT_PROXY=0)"

@@ -64,6 +64,7 @@ class PanelDevice:
             self.state = data
             self._notify()
             self._maybe_add_border_router()
+            self._maybe_add_bt_proxy()
 
     @callback
     def _maybe_add_border_router(self) -> None:
@@ -77,6 +78,21 @@ class PanelDevice:
         async def add() -> None:
             if not await async_add_border_router(self.hass, self.panel_id, ip):
                 self._otbr_ip = None  # try again with the next state report
+
+        self.hass.async_create_task(add())
+
+    @callback
+    def _maybe_add_bt_proxy(self) -> None:
+        """Once per address: add the panel's Bluetooth proxy to Home Assistant with its key."""
+        ip, key = self.state.get("ip"), self.state.get("bt_key")
+        if not self.state.get("bt_proxy") or not ip or not key or ip == getattr(self, "_bt_ip", None):
+            return
+        self._bt_ip = ip
+        from .bt_proxy import async_add_bt_proxy  # noqa: PLC0415
+
+        async def add() -> None:
+            if not await async_add_bt_proxy(self.hass, self.panel_id, ip, key):
+                self._bt_ip = None  # try again with the next state report
 
         self.hass.async_create_task(add())
 
